@@ -1,0 +1,7 @@
+.local/
+dist/
+Seagull.html
+Seagull Demo.html
+node_modules/
+public/
+AGENTS.md

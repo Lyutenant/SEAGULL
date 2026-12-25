@@ -1,0 +1,699 @@
+<style>
+  /* This extra layer is present only in the local practice file. */
+  #school {
+    --paper: #fffdf5;
+    --sea: #0a2c42;
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+  }
+  #school * {
+    box-sizing: border-box;
+  }
+  #school button,
+  #school select {
+    pointer-events: auto;
+  }
+  #school .glass {
+    background: #0a293eeb;
+    color: var(--paper);
+    border: 1px solid #ffffff44;
+    backdrop-filter: blur(14px);
+    border-radius: 19px;
+    box-shadow: 0 7px 28px #0b27383b;
+  }
+  #school .center {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+  #school .overline {
+    font-weight: 800;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.8px;
+    color: var(--gold);
+  }
+  #chooser {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 12px 10px 19px;
+    top: clamp(18px, 4vh, 44px);
+    white-space: nowrap;
+  }
+  #school #unit {
+    border: 1px solid #ffffff66;
+    background: var(--paper);
+    color: var(--sea);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 750;
+    padding: 7px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  #deck {
+    bottom: 5.2vh;
+    width: min(478px, 93vw);
+    padding: 17px 22px 19px;
+  }
+  #deck h2 {
+    font-size: clamp(21px, 2vw, 27px);
+    letter-spacing: -0.7px;
+    margin: 3px 0 4px;
+    line-height: 1.16;
+  }
+  #deck p {
+    font-size: 15px;
+    line-height: 1.36;
+    color: #f1f7f9;
+    margin: 7px auto 15px;
+    text-wrap: balance;
+  }
+  #deck .buttons {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+  }
+  #school button {
+    line-height: 1.15;
+    border: 1px solid #fff7;
+    border-radius: 12px;
+    padding: 11px 19px;
+    font-size: 15px;
+    font-weight: 750;
+  }
+  #school button:hover {
+    background: #ffffff24;
+  }
+  #school .primary {
+    color: var(--sea);
+    background: var(--gold);
+    border-color: var(--gold);
+  }
+  #school .primary:hover {
+    background: #ffea9f;
+  }
+  #watch svg {
+    width: 11px;
+    height: 12px;
+    margin-right: 7px;
+    vertical-align: -1px;
+  }
+  #rail {
+    top: clamp(16px, 4vh, 43px);
+    padding: 11px 14px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  #rail #elapsed {
+    font-size: 15px;
+    font-weight: 750;
+  }
+  #school #exit {
+    font-size: 12px;
+    padding: 7px 10px;
+    border-radius: 9px;
+  }
+  #keycaps {
+    display: flex;
+    gap: 4px;
+  }
+  #keycaps kbd {
+    display: inline-block;
+    min-width: 29px;
+    padding: 7px 6px;
+    border: 1px solid #ffffff55;
+    border-radius: 6px;
+    background: #ffffff10;
+  }
+  #keycaps kbd.pressed {
+    background: var(--gold);
+    color: var(--sea);
+    border-color: var(--gold);
+  }
+  #progress {
+    position: absolute;
+    height: 3px;
+    left: 0;
+    bottom: 0;
+    background: var(--gold);
+  }
+  #prompt {
+    bottom: 8.4vh;
+    padding: 12px 18px;
+    width: max-content;
+    max-width: min(500px, 78vw);
+    font-size: 16px;
+    font-weight: 720;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  #prompt small {
+    display: block;
+    color: #cceaf6;
+    font-size: 13px;
+    margin-top: 5px;
+    font-weight: 650;
+  }
+  #prompt .beat {
+    color: var(--gold);
+  }
+  body:has(#sheet:not([hidden])):not(.demoEnd) #school,
+  body.demoEnd #sheet,
+  body.demoEnd #pause,
+  body.demoEnd #help,
+  #weather,
+  body.lessonCue #hint {
+    display: none !important;
+  }
+  #school {
+    z-index: 2;
+  }
+  #school #prompt {
+    bottom: 16.5vh;
+    padding: 10px 16px;
+  }
+  #school #deck {
+    bottom: 5.5vh;
+  }
+  body:has(#deck:not([hidden])) #route {
+    display: none;
+  }
+  /* The climb exercise deliberately flies past the kites. Keep the normal
+     course live, but don't ask the learner to turn around during the drill. */
+  body.climbDrill :is(#mark, #route, #sight, #note) {
+    display: none !important;
+  }
+  body.climbDrill #school #prompt {
+    bottom: 7vh;
+    width: min(325px, 80vw);
+  }
+  #beat-track {
+    height: 5px;
+    margin: 12px 4px 5px;
+    position: relative;
+    background: linear-gradient(to right, var(--gold) 33.333%, #adc4ce70 33.333%);
+    border-radius: 3px;
+  }
+  #beat-track::after {
+    content: '';
+    position: absolute;
+    left: var(--beat, 0%);
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 4px;
+    height: 13px;
+    background: white;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px #0a293ecc;
+  }
+  #unit {
+    max-width: 47vw;
+  }
+  #school .full {
+    background: none;
+    padding: 4px 9px;
+    color: var(--gold);
+    font-size: 13px;
+  }
+  #school #long {
+    margin-top: 10px;
+  }
+  #school #long:hover {
+    background: #ffffff1e;
+  }
+  @media (max-width: 1270px) {
+    #school #prompt {
+      bottom: 21vh;
+      max-width: 60vw;
+      font-size: 14px;
+    }
+    #school #deck {
+      bottom: 3vh;
+    }
+  }
+  @media (max-width: 1130px) {
+    #school #rail {
+      top: 14%;
+      gap: 8px;
+      padding: 9px 12px;
+    }
+    #school #chooser {
+      top: 14%;
+    }
+  }
+  @media (max-height: 700px) {
+    #school #deck {
+      bottom: 3vh;
+      padding: 12px 16px;
+    }
+    #deck p {
+      font-size: 14px;
+      margin: 6px 0 10px;
+    }
+    #school #prompt {
+      bottom: 6vh;
+      font-size: 15px;
+    }
+  }
+  @media (max-width: 800px) {
+    #school #rail {
+      top: 19%;
+      padding: 8px;
+      gap: 6px;
+    }
+    #school #chooser {
+      top: 19%;
+      gap: 8px;
+    }
+    #school #keycaps kbd {
+      min-width: 20px;
+      font-size: 12px;
+      padding: 6px 4px;
+    }
+    body.lessonCue #help {
+      display: none;
+    }
+    #school .overline {
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+  }
+</style>
+<aside id="school" aria-label="Flight lessons" hidden>
+  <div class="center glass" id="chooser">
+    <span class="overline">Flight lessons</span>
+    <select id="unit" aria-label="Choose a lesson"></select>
+  </div>
+  <div class="center glass" id="deck">
+    <div id="eyebrow" class="overline"></div>
+    <h2 id="headline"></h2>
+    <p id="description"></p>
+    <div class="buttons">
+      <button type="button" id="watch" class="primary">
+        <svg viewBox="0 0 12 14" aria-hidden="true"><path fill="currentColor" d="M1 0 12 7 1 14Z" /></svg
+        ><span id="watchLabel">Watch flight</span>
+      </button>
+      <button type="button" id="practice">Try it yourself</button>
+    </div>
+    <button id="long" type="button" class="full">Watch the whole coast · 24 min →</button>
+  </div>
+  <div class="center glass" id="rail" hidden>
+    <span class="overline" id="pilot"></span>
+    <span id="elapsed"></span>
+    <div id="keycaps" aria-label="Held keys"></div>
+    <button id="exit" type="button" title="Back to the nest (R)">Nest</button>
+    <div id="progress"></div>
+  </div>
+  <div class="center glass" id="prompt" hidden>
+    <span id="cue"></span>
+    <div id="beat-track" aria-hidden="true" hidden></div>
+    <small id="extra"></small>
+  </div>
+</aside>
+<script id="practice-data" type="application/json">
+  /* DEMO_DATA */
+</script>
+<script>
+  // Run in a separate file. All scoring, physics, weather and rendering stay
+  // in the original game. There is no write access to the simulated bird.
+  ;(() => {
+    const el = (id) => document.getElementById(id)
+    const { runs, defaults, launch, total } = JSON.parse(el('practice-data').textContent)
+    const url = new URL(location.href)
+    const initial = runs.find((item) => item.id === url.searchParams.get('lesson')) || runs[0]
+    let r = initial
+    const openLesson = (item) => {
+      url.search = '?inspect&seed=' + item.seed + '&lesson=' + item.id
+      location.replace(url.href)
+    }
+    if (!url.searchParams.has('inspect') || url.searchParams.get('seed') !== String(r.seed)) {
+      openLesson(r)
+      return
+    }
+    document.title = 'Seagull · ' + r.name
+    const clock = (t) => Math.floor(t / 7200) + ':' + String(Math.floor(t / 120) % 60).padStart(2, '0')
+    runs.forEach((item, i) => el('unit').add(new Option('0' + (i + 1) + '   ' + item.name, item.id)))
+    el('unit').value = r.id
+    el('unit').onchange = () => {
+      r = runs.find((item) => item.id === el('unit').value)
+      start('menu')
+    }
+    const caps = defaults.map(() => document.createElement('kbd'))
+    el('keycaps').append(...[4, 0, 5, 1, 6, 2, 3].map((i) => caps[i]))
+    let codes = defaults
+    const keyName = (k) => codes[k].replace(/^Key|^Digit/, '').replace(/^Arrow/, '')
+    const label = (m) =>
+      [4, 0, 5, 1, 6, 2, 3]
+        .filter((i) => m & (1 << i))
+        .map(keyName)
+        .join(' + ')
+    const bindings = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('seagull.keys.v3'))
+        if (Array.isArray(saved) && saved.length === 7) codes = saved
+      } catch {}
+      caps.forEach((cap, i) => (cap.textContent = keyName(i)))
+    }
+    let mode = 'menu',
+      next = 0,
+      held = 0,
+      release = 0,
+      wasPaused = false,
+      knownTick = -1
+    const send = (code, down) =>
+      window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }))
+    const tap = (code) => {
+      send(code, true)
+      send(code, false)
+    }
+    const text = (id, t) => {
+      if (el(id).textContent !== t) el(id).textContent = t
+    }
+    const change = (n) => (n >= 0.05 ? '+' : '') + (Math.abs(n) < 0.05 ? 0 : n).toFixed(1)
+    const gains = (s) =>
+      'Height ' +
+      change(s.position[1] - launch.height) +
+      ' m   ·   Airspeed ' +
+      change(s.speed - launch.speed) +
+      ' m/s'
+    let climbResult = ''
+    function home(completed = false) {
+      bindings()
+      const [title, description] = {
+        opening: [
+          'First turn, first offence.',
+          'Bank between the kites, pop a balloon, split the towers, target a cat, steal a fry and shake a drone. Watch the lit keys.',
+        ],
+        climb: [
+          'Short press, long release.',
+          'Let the kites go by for this drill. Tap ' +
+            keyName(6) +
+            ' twice a second. On the third tap, hold ' +
+            keyName(5) +
+            ' for half a second to gain speed as you climb. Watch the change since launch.',
+        ],
+        turn: [
+          'Left. Right. Left.',
+          'Tap ' +
+            keyName(6) +
+            ' to launch. Watch how briefly ' +
+            label(9) +
+            ' and ' +
+            label(6) +
+            ' steer the gull. Follow the flight dot between the corners.',
+        ],
+        retry: [
+          'The one that got away.',
+          'Watch a missed fry, a long turn over the sea and another pass at the same moving hand.',
+        ],
+        kites: [
+          'One tap misses.',
+          'The gull tries the launch with ' +
+            keyName(6) +
+            ' alone. Watch the big turn out over the water to earn the bank on a second approach.',
+        ],
+        chase: [
+          'Still being followed.',
+          'After the fry, watch the gull miss the tunnel, circle the beach with the drone in pursuit and finally thread both openings.',
+        ],
+        course: [
+          'Two fries, one life.',
+          'All ' +
+            total +
+            ' tasks in real time. The recording sends only key presses and releases. Press H to pause or R to stop.',
+        ],
+      }[r.id]
+      document.title = 'Seagull · ' + r.name
+      el('long').hidden = r.id === 'course'
+      el('unit').value = r.id
+      text('headline', title)
+      text('description', description)
+      text('eyebrow', 'Seed ' + r.seed + '   ·   ' + clock(r.end) + '   ·   Real time')
+      text('watchLabel', completed ? 'Watch again' : 'Watch flight')
+    }
+    function layout(value) {
+      mode = value
+      const menu = mode === 'menu' || mode === 'end'
+      el('deck').hidden = el('chooser').hidden = !menu
+      el('rail').hidden = el('prompt').hidden = menu
+      document.body.classList.toggle('climbDrill', r.id === 'climb')
+      el('beat-track').hidden = r.id !== 'climb'
+      document.body.classList.toggle('demoEnd', mode === 'end')
+      document.body.classList.add('lessonCue')
+      knownTick = -1
+      if (menu) home(mode === 'end')
+      else text('pilot', mode === 'watch' ? 'Replay' : 'You')
+    }
+    function reset(to = 'menu') {
+      next = held = release = 0
+      climbResult = ''
+      wasPaused = false
+      bindings()
+      layout(to)
+      document.activeElement?.blur()
+    }
+    function start(to) {
+      tap('KeyR')
+      reset(to)
+    }
+    el('long').onclick = () => {
+      r = runs.find((item) => item.id === 'course')
+      el('unit').value = r.id
+      document.title = 'Seagull · ' + r.name
+      start('watch')
+    }
+    el('watch').onclick = () => start('watch')
+    el('practice').onclick = () => start('practice')
+    el('exit').onclick = () => start('menu')
+    el('restart').addEventListener('click', () => reset())
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!e.isTrusted || e.metaKey || e.altKey || e.ctrlKey) return
+        if (e.code === 'KeyR' && !e.repeat) {
+          reset()
+          return
+        }
+        if (mode === 'end') {
+          if (['KeyP', 'KeyH', 'Escape'].includes(e.code)) {
+            e.stopImmediatePropagation()
+            start('menu')
+          } else if (e.code === codes[6] && e.target === document.body && !e.repeat) {
+            // Reset first and let the same physical keydown start the flight.
+            e.preventDefault()
+            start('practice')
+          }
+          return
+        }
+        if (!el('sheet').hidden) return
+        if (mode === 'menu' && e.code === codes[6] && !e.repeat && e.target === document.body)
+          reset('practice')
+        if (mode === 'watch' && codes.includes(e.code)) {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+        }
+      },
+      true,
+    )
+    window.addEventListener(
+      'keyup',
+      (e) => {
+        if (e.isTrusted && mode === 'watch' && codes.includes(e.code)) e.stopImmediatePropagation()
+      },
+      true,
+    )
+    // Use only the read-only tick notification and normal keyboard events.
+    // The browser owns the clock at all times, including after focus loss.
+    window.addEventListener('flight:tick', (e) => {
+      const t = e.detail
+      if (mode === 'end') return
+      if (mode === 'watch') {
+        if (t >= r.end) {
+          // A winning flight already has its own scorecard, even when
+          // several physics steps fit in the last display frame.
+          if (r.id === 'course') return
+          tap('KeyP')
+          const s = window.flightStatus()
+          layout('end')
+          if (r.id === 'climb') {
+            text('headline', 'Fifty beats off the cliff.')
+            text(
+              'description',
+              gains(s) +
+                '. The tail stays forward. For a glide, hold ' +
+                keyName(4) +
+                ' for half a second to bring it back to centre.',
+            )
+            return
+          }
+          const ok = s.goal >= r.target
+          text(
+            'headline',
+            ok
+              ? r.id === 'turn'
+                ? 'Towers cleared.'
+                : r.id === 'opening'
+                  ? 'Drone grounded!'
+                  : 'Second pass. Got it!'
+              : 'Flight ended early',
+          )
+          text('eyebrow', 'Replay   ·   ' + clock(s.tick) + '   ·   Seed ' + s.seed)
+          text(
+            'description',
+            Math.round(s.distance) +
+              ' m flown. Still airborne at ' +
+              s.position[1].toFixed(1) +
+              ' m. Try the same wind from the nest with your own keys.',
+          )
+          return
+        }
+        if (r.tape[next]?.[0] === t || wasPaused) {
+          if (wasPaused) bindings()
+          const actual = window.flightStatus().mask
+          if (r.tape[next]?.[0] === t) held = r.tape[next++][1]
+          for (let i = 0; i < 7; i++) if ((actual ^ held) & (1 << i)) send(codes[i], !!(held & (1 << i)))
+        }
+      } else if (mode === 'menu' && window.flightStatus().mask & 64) layout('practice')
+      if (mode === 'practice' && !release && t > 0 && !(window.flightStatus().mask & 64)) release = t
+      wasPaused = false
+    })
+    function guide(s) {
+      const t = s.tick,
+        space = keyName(6)
+      const cue = (a, b = '', accent = false) => {
+        text('cue', a)
+        text('extra', b)
+        el('cue').classList.toggle('beat', accent)
+      }
+      if (r.id === 'climb') {
+        const forward = keyName(5)
+        const track = el('beat-track')
+        track.hidden = t >= r.end
+        track.style.setProperty('--beat', ((Math.max(0, t - 1) % 60) / 60) * 100 + '%')
+        if (!t) return cue('Tap ' + space + ' to launch.', 'Short press, long release. Two beats a second.')
+        if (t >= r.end) {
+          if (!climbResult) climbResult = gains(s)
+          if (Math.abs(s.balance) > 0.9) {
+            const adjust = s.balance < 0 ? keyName(4) : forward
+            return cue('For a glide, use ' + adjust + ' to centre the tail.', climbResult, true)
+          }
+          return cue('Tail near centre. Release to glide.', climbResult)
+        }
+        const beat = (t - 1) % 60 < 20
+        const balance =
+          t <= 120
+            ? 'On beat three, hold ' + forward + ' for half a second.'
+            : t <= 180
+              ? 'Hold ' + forward + ' for this beat.'
+              : t <= 380
+                ? 'Release ' + forward + '. Keep the rhythm.'
+                : gains(s)
+        return cue(beat ? 'Tap ' + space : 'Release ' + space, balance, beat)
+      }
+      if (!t) return cue('Tap ' + space + ' to launch.', 'Then ' + label(9) + ' for about a quarter second.')
+      if (mode === 'practice') {
+        if (!release && t > 27)
+          return cue('Release ' + space + ' now.', 'Holding it pins both wings down.', true)
+        if (s.missed && el('steer').textContent === 'Turn back')
+          return cue('Circle back or press R to retry.', 'The target is still live.')
+        if (!s.goal && t < 365)
+          return cue('Tap ' + label(9) + ' to bank left.', 'Release early. Watch the white flight dot.')
+        return
+      }
+      if (r.id === 'kites') {
+        if (s.goal) return cue('Through the kites!', 'A bank and an open lane.', true)
+        if (!s.missed)
+          return cue('Watch what happens without a bank.', space + ' gets the gull off the cliff.')
+        if (t < 1120) return cue('Missed the first gate.', 'Turn out to sea and keep flying.')
+        if (t < 3370) return cue('Bank left into open water.', 'Use short strokes to stay high.')
+        if (t < 5370) return cue('Fly back past the nest.', 'Leave room for a second left turn.')
+        if (t < 7470)
+          return cue('Bring the beach back on your right.', 'Ease the bank as the kites come into view.')
+        return cue('Between the two kites.', 'The same task is still live.')
+      }
+      if (r.id === 'chase' && s.fries) {
+        if (s.goal === r.target) return cue('Lost the drone!', 'Both ends of the net cleared.', true)
+        if (!s.missed) return cue('Watch the drone on your right.', 'The first pass will go wide.')
+        if (t < 8130) return cue('It’s still following.', 'Start a big left turn over the sea.')
+        if (t < 11350) return cue('Leave room to turn.', 'Fly back past the net on the seaward side.')
+        if (t < 13200) return cue('Bring the tunnel back into view.', 'Finish the turn before the posts.')
+        return cue('Hold that line.', 'The far end has to be clear too.')
+      }
+      if (r.id === 'retry') {
+        if (s.fries) return cue('Fry secured!', 'Stroke to climb out.', true)
+        if (s.missed && t > 12200)
+          return cue('Line up over the hand.', 'Leave room for the wing beside the shoulder.')
+        if (s.missed) return cue('The hand is still live.', 'Circle out to sea and try again.')
+        return cue('Watch the first pass.', 'The gull will miss by a few centimetres.')
+      }
+      if (t < 25) return cue('One short ' + space + ' tap.', 'Let the wings reopen.')
+      if (t > 6200) return cue(s.goal + ' / ' + total + ' tasks', s.fries + ' / 2 fries')
+      if (t >= 4515) {
+        if (t >= 5820) return cue('Glide through the net.', 'Lure the drone into the mesh.')
+        const beat = (t - 4560) % 60
+        return cue(
+          beat >= 0 && beat < 18 ? 'Tap ' + space : 'Release',
+          'Two strokes per second to climb.',
+          beat >= 0 && beat < 18,
+        )
+      }
+      if (t >= 3798 && t < 4390)
+        return cue('Glide over the hand.', 'The beak grabs the tallest fry automatically.')
+      const [at, mask] =
+        r.tape.find(([time, mask], j, a) => time > 0 && mask && t < (a[j + 1]?.[0] ?? time) + 25) || []
+      if (!at) return cue('Glide.')
+      const when = at - t
+      const what = mask === 9 ? 'Bank left.' : mask === 6 ? 'Bank right.' : 'One stroke, then release.'
+      if (when < 6) return cue(label(mask), what, true)
+      if (when <= 293) return cue(label(mask) + ' in ' + (when / 120).toFixed(1) + ' s', what)
+      if (s.goal === 3) return cue('Fly over the towel.', 'Your flight path sets the drop.')
+      return cue('Wings open.', 'Follow the white flight dot into the frame.')
+    }
+    function draw() {
+      requestAnimationFrame(draw)
+      if (!window.flightStatus) return
+      const s = window.flightStatus()
+      if (el('school').hidden) {
+        reset()
+        el('school').hidden = false
+      }
+      if (mode === 'end') return
+      if (s.paused) {
+        wasPaused = true
+        return
+      }
+      if (mode === 'menu' && wasPaused) {
+        home()
+        wasPaused = false
+      }
+      if (mode === 'menu' || s.tick === knownTick) return
+      knownTick = s.tick
+      const done = s.phase === 'lost' || s.phase === 'won' || s.phase === 'impact'
+      el('rail').hidden = done
+      const follow =
+        !done &&
+        (r.id === 'climb'
+          ? s.tick < r.end + 360
+          : mode === 'watch'
+            ? ['kites', 'chase', 'retry'].includes(r.id) || s.tick < 6200
+            : (s.missed && el('steer').textContent === 'Turn back') ||
+              (!s.goal && s.tick < 365 && s.separation < 0.3))
+      document.body.classList.toggle('lessonCue', follow)
+      if (r.id === 'climb') document.body.classList.toggle('climbDrill', follow)
+      el('prompt').hidden = done || !follow
+      text('elapsed', clock(s.tick) + (mode === 'watch' ? ' / ' + clock(r.end) : ''))
+      caps.forEach((c, i) => c.classList.toggle('pressed', !!(s.mask & (1 << i))))
+      el('progress').style.width = Math.min(100, (100 * s.tick) / r.end) + '%'
+      if (!el('prompt').hidden) guide(s)
+    }
+    requestAnimationFrame(draw)
+  })()
+</script>

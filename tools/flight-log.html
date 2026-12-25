@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Seagull · Flight log</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: light-dark(#fbf9f3, #0e2430);
+        --ink: light-dark(#0f3144, #e6f6fc);
+        --muted: light-dark(#476070, #b7ceda);
+        --line: light-dark(#cedbdb, #37566b);
+        --island: light-dark(#e6dcbf, #46483f);
+        --water: light-dark(#d1edf0, #143d4d);
+        --trail: light-dark(#0e6681, #68d7ef);
+        --hot: light-dark(#b64119, #ffa27b);
+        --lift: light-dark(#04785f, #57d9b8);
+        --cursor: light-dark(#142935, #ffde77);
+        --key: light-dark(#fff, #183442);
+        font:
+          15px/1.5 'Avenir Next',
+          'Helvetica Neue',
+          system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        padding: clamp(14px, 3.2vw, 42px);
+        max-width: 1150px;
+      }
+      header,
+      .row,
+      .bar,
+      .controls,
+      .keys {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header,
+      .row {
+        justify-content: space-between;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 16px;
+      }
+      .logo,
+      small {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        font-weight: 750;
+        text-transform: uppercase;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        letter-spacing: 0.16em;
+        font-style: italic;
+        color: var(--ink);
+      }
+      svg {
+        color: var(--hot);
+      }
+      h1 {
+        font-size: clamp(27px, 4vw, 40px);
+        letter-spacing: -0.04em;
+        line-height: 1.08;
+        margin: 0;
+      }
+      .intro {
+        margin: 21px 0 12px;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 14px;
+        margin: 6px 0 15px;
+      }
+      button,
+      select,
+      kbd {
+        color: var(--ink);
+        background: var(--key);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        line-height: 1.2;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      button,
+      select {
+        padding: 8px 12px;
+        min-height: 38px;
+        max-width: 100%;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--trail);
+      }
+      button:disabled {
+        opacity: 0.45;
+      }
+      #play {
+        background: var(--ink);
+        color: var(--paper);
+        min-width: 85px;
+      }
+      .map,
+      .signals {
+        position: relative;
+      }
+      .map {
+        border-radius: 13px;
+        overflow: hidden;
+        background: var(--water);
+      }
+      canvas {
+        display: block;
+        width: 100%;
+      }
+      #route {
+        height: clamp(164px, 17vw, 210px);
+      }
+      #plots {
+        height: 246px;
+      }
+      main.short #plots {
+        height: 320px;
+      }
+      main.short #route {
+        height: 115px;
+      }
+      main.short .long,
+      main:not(.short) .short {
+        display: none;
+      }
+      #separation.active {
+        color: var(--hot);
+      }
+      #dot {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        height: 14px;
+        width: 14px;
+        border-radius: 100%;
+        background: var(--hot);
+        border: 2px solid var(--key);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--hot) 26%, transparent);
+      }
+      #needle {
+        pointer-events: none;
+        position: absolute;
+        top: 18px;
+        bottom: 26px;
+        background: var(--cursor);
+        width: 1.5px;
+      }
+      output,
+      .sub,
+      .value,
+      #counter,
+      select {
+        font-variant-numeric: tabular-nums;
+      }
+      #counter {
+        font-size: 18px;
+        letter-spacing: -0.03em;
+        font-weight: 700;
+      }
+      #timeline {
+        display: block;
+        accent-color: var(--trail);
+        width: 100%;
+        margin: 6px 0 8px;
+      }
+      .row.time {
+        margin-top: 14px;
+        gap: 4px;
+        font-size: 14px;
+      }
+      .keys {
+        margin-left: auto;
+        gap: 5px;
+      }
+      kbd {
+        min-width: 30px;
+        text-align: center;
+        padding: 6px;
+      }
+      kbd.on {
+        color: var(--paper);
+        background: var(--hot);
+        border-color: var(--hot);
+        box-shadow: 0 2px 0 var(--ink);
+      }
+      .controls {
+        gap: 6px 7px;
+        padding: 2px 0;
+      }
+      .readings {
+        border-top: 1px solid var(--line);
+        padding-top: 12px;
+        margin-top: 18px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .readings strong {
+        color: var(--ink);
+      }
+      .note {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 13px 0 0;
+      }
+      .visuallyHidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      #plots {
+        cursor: crosshair;
+      }
+      @media (max-width: 785px) {
+        .keys {
+          margin: 6px 0 0;
+          width: 100%;
+        }
+        .row,
+        .readings {
+          gap: 4px 12px;
+        }
+        #counter {
+          font-size: 16px;
+        }
+        .readings {
+          margin-top: 14px;
+        }
+      }
+      @media (max-width: 500px) {
+        .row.time {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          row-gap: 8px;
+        }
+        #jump {
+          grid-column: 1 / -1;
+          width: 100%;
+          min-width: 0;
+          font-size: 13px;
+          text-overflow: ellipsis;
+        }
+        .controls {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .row.intro select {
+          margin-top: 6px;
+          width: 100%;
+        }
+        kbd {
+          padding: 5px;
+          min-width: 24px;
+        }
+        .keys {
+          grid-column: 1 / -1;
+          justify-content: center;
+          gap: 4px;
+        }
+        button,
+        select {
+          min-height: 44px;
+        }
+        .logo {
+          font-size: 11px;
+        }
+        .sub {
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <svg aria-hidden="true" width="39" viewBox="0 0 68 32">
+          <path fill="currentColor" d="M1 6Q21 1 34 16Q46 1 67 6Q45 8 36 26H32Q24 9 1 6" />
+        </svg>
+        SEAGULL
+      </div>
+      <small>Flight log · Seed 73</small>
+    </header>
+    <main>
+      <div class="row intro">
+        <h1 id="heading">Nest to flags</h1>
+        <select id="pass" aria-label="Recorded flight">
+          <option>Full flight</option>
+          <option>Miss and return</option>
+          <option>First-flight lesson</option>
+          <option>Post-grab crash</option>
+          <option selected>All 140 tasks · recorded keys</option>
+          <option>W and S · balance</option>
+          <option>J + K · flare</option>
+          <option>One beat and glide</option>
+          <option>Eight beats</option>
+          <option>J · wing alone</option>
+          <option>D + J · wing and tail</option>
+        </select>
+      </div>
+      <div class="sub" id="summary" aria-live="polite"></div>
+      <div class="map">
+        <canvas id="route" role="img" aria-label="Plan view of the flight path along the coast"></canvas>
+        <div id="dot"></div>
+      </div>
+      <div class="row time">
+        <label for="timeline" id="counter"></label>
+        <output id="at"></output>
+        <select id="jump" aria-label="Go to recorded event"></select>
+      </div>
+      <input type="range" min="0" step="1" value="0" id="timeline" />
+      <div class="controls">
+        <button type="button" id="play">Play</button>
+        <select id="rate" aria-label="Playback speed">
+          <option value="0.25">¼×</option>
+          <option value="1">1×</option>
+          <option value="4">4×</option>
+          <option value="16">16×</option>
+          <option value="48">48×</option>
+        </select>
+        <button type="button" id="prev">Previous input</button
+        ><button type="button" id="next">Next input</button>
+        <div class="keys" aria-label="Held flight keys"></div>
+      </div>
+      <div class="row readings">
+        <span>Distance <strong id="distance" class="value"></strong></span>
+        <span class="long">Airspeed <strong id="speed" class="value"></strong></span>
+        <span>Strokes <strong id="beats" class="value"></strong></span>
+        <span class="long">Fatigue <strong id="tired" class="value"></strong></span>
+        <span class="short">Balance <strong id="balance" class="value"></strong></span>
+        <span class="short">Flow separation <strong id="separation" class="value"></strong></span>
+      </div>
+      <div class="signals">
+        <canvas
+          id="plots"
+          role="img"
+          aria-label="Altitude, vertical wind and wing power against flight time"
+        ></canvas>
+        <div id="needle"></div>
+      </div>
+      <div id="zones" class="note"></div>
+      <p class="note" id="method"></p>
+    </main>
+    <script id="tapes" type="application/json">
+      /* FLIGHT_DATA */
+    </script>
+    <script>
+      const $ = (s) => document.getElementById(s)
+      const { runs, coast, chapters, sections, lightX, lightS, stallStart, stallEnd } = JSON.parse(
+        $('tapes').textContent,
+      )
+      const titles = [
+        'Nest to flags',
+        'The second pass',
+        'Six tricks in 52 seconds',
+        'One wing too low',
+        'Two fries, one life',
+        'Trading speed for height',
+        'Holding the flare',
+        'The long glide',
+        'Eight beats off the cliff',
+        'Right bank with one wing',
+        'Right bank with tail steering',
+      ]
+      const results = [
+        'Escaped with both fries',
+        'Missed, turned over water, took the fry and climbed away',
+        'Kites, balloons, towers, a cat, a fry and a drone',
+        'Left wing hit the sand after the theft',
+        'Escaped with both fries after the timed lesson',
+        'W shifts weight back. Watch speed fall, the wings stall and S restore airflow.',
+        'Both wings cup at 4 s. Releasing them after the stall leaves room to dive and recover.',
+        'One stroke, then both wings extended. Compare the energy curve with eight beats.',
+        'Every downstroke adds energy. The gaps show the cost of drag.',
+        'J lifts the left wing. Watch the beak lag behind the turn.',
+        'D steers the beak into the same turn. Watch the sideslip drop.',
+      ]
+      const controls = [
+        ['W', 16],
+        ['A', 1],
+        ['S', 32],
+        ['D', 2],
+        ['Space', 64],
+        ['J', 4],
+        ['K', 8],
+      ]
+      const keys = controls.map(([label]) => {
+        const el = document.createElement('kbd')
+        el.textContent = label
+        document.querySelector('.keys').append(el)
+        return el
+      })
+      const pad = (n) => String(n).padStart(2, '0')
+      const stamp = (t, exact = true) => {
+        const hundredths = Math.round((t * 100) / 120)
+        return (
+          Math.floor(hundredths / 6000) +
+          ':' +
+          pad(Math.floor(hundredths / 100) % 60) +
+          (exact ? '.' + pad(hundredths % 100) : '')
+        )
+      }
+      const slider = $('timeline')
+      let tape,
+        tick = 0,
+        playing = false,
+        last = 0,
+        carry = 0,
+        xMap,
+        yMap,
+        startX = 0,
+        plotWidth = 1,
+        active = 0,
+        selectedEvent = 0
+      let colours = {}
+      function surface(canvas) {
+        const w = canvas.clientWidth,
+          h = canvas.clientHeight,
+          d = Math.min(2, devicePixelRatio)
+        canvas.width = Math.round(w * d)
+        canvas.height = Math.round(h * d)
+        const ctx = canvas.getContext('2d')
+        ctx.scale(d, d)
+        ctx.lineJoin = 'round'
+        ctx.lineCap = 'round'
+        ctx.font = '600 12px system-ui'
+        return { w, h, ctx }
+      }
+      function line(ctx, pairs, stroke, width) {
+        ctx.beginPath()
+        for (let i = 0; i < pairs.length; i++) ctx.lineTo(pairs[i][0], pairs[i][1])
+        ctx.strokeStyle = stroke
+        ctx.lineWidth = width
+        ctx.stroke()
+      }
+      function map() {
+        const { w, h, ctx } = surface($('route')),
+          rows = tape.samples
+        const tail = Math.max(...rows.map((r) => r[1]))
+        const low = Math.min(-60, ...rows.map((r) => r[2])),
+          high = Math.max(35, ...rows.map((r) => r[2]))
+        // A browser can report a zero-size canvas during a window resize.
+        // Never give the lighthouse ellipse a negative radius.
+        const span = Math.max(1, w - 64) / tail
+        const vertical = Math.max(1, h - 56) / (high - low)
+        xMap = (s) => 32 + span * s
+        yMap = (x) => 29 + (x - low) * vertical
+        ctx.fillStyle = colours.water
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = colours.island
+        ctx.beginPath()
+        ctx.moveTo(-1, h)
+        ctx.lineTo(-1, yMap(coast[0][1]))
+        for (const [s, x] of coast) ctx.lineTo(xMap(s), yMap(x))
+        ctx.lineTo(w + 1, h)
+        ctx.closePath()
+        ctx.fill()
+        const valley = coast.filter((c) => c[2] !== null)
+        if (tail > 10000) {
+          ctx.beginPath()
+          ctx.moveTo(xMap(valley[0][0]), h)
+          for (const [s, , v] of valley) ctx.lineTo(xMap(s), yMap(v - 115))
+          ctx.lineTo(xMap(valley.at(-1)[0]), h)
+          ctx.fill()
+          line(
+            ctx,
+            valley.map(([s, , v]) => [xMap(s), yMap(v)]),
+            colours.water,
+            Math.max(2, vertical * 22),
+          )
+          ctx.beginPath()
+          ctx.ellipse(xMap(lightS), yMap(lightX), span * 52, vertical * 52, 0, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        line(
+          ctx,
+          rows.map((r) => [xMap(r[1]), yMap(r[2])]),
+          colours.trail,
+          2.6,
+        )
+        ctx.fillStyle = colours.ink
+        ctx.fillText('Nest', 11, Math.max(15, yMap(0) - 15))
+        if (tail > 10000) {
+          ctx.textAlign = 'center'
+          ctx.fillText('Lighthouse', xMap(lightS), 17)
+          ctx.textAlign = 'right'
+          ctx.fillText('Exit', w - 13, yMap(0) + 18)
+          if (w > 590) {
+            ctx.textAlign = 'center'
+            for (const [s, name] of [
+              [2480, 'Marina'],
+              [4840, 'Hotels'],
+              [6420, 'Bridge'],
+              [8720, 'Ridge'],
+              [11570, 'Valley'],
+            ]) {
+              const row = rows.find((r) => r[1] >= s)
+              const x = xMap(row[1]),
+                y = yMap(row[2])
+              ctx.fillStyle = colours.trail
+              ctx.beginPath()
+              ctx.arc(x, y, 3.4, 0, Math.PI * 2)
+              ctx.fill()
+              ctx.fillStyle = colours.ink
+              ctx.fillText(name, x, y - 14)
+            }
+          }
+        } else {
+          const caption = tape.mode === 'circuit' ? 'Turn over open water' : 'Beach'
+          ctx.textAlign = 'right'
+          ctx.fillText(caption, w - 13, 17)
+        }
+        if (tail <= 10000 && tail >= 414) {
+          const cx = xMap(414),
+            cy = yMap(1)
+          ctx.fillStyle = colours.hot
+          ctx.fillRect(cx - 3, cy - 3, 6, 6)
+          ctx.textAlign = 'center'
+          ctx.fillStyle = colours.ink
+          ctx.fillText('Fry', cx, Math.min(h - 6, cy + 18))
+        }
+        ctx.textAlign = 'left'
+        $('route').setAttribute(
+          'aria-label',
+          titles[$('pass').selectedIndex] +
+            '. ' +
+            results[$('pass').selectedIndex] +
+            '. Along-coast distance increases to the right.',
+        )
+      }
+      function plot() {
+        const { w, h, ctx } = surface($('plots')),
+          rows = tape.samples
+        startX = w < 460 ? 86 : 110
+        plotWidth = Math.max(1, w - startX - 23)
+        const X = (t) => startX + (plotWidth * t) / tape.end
+        const topY = Math.ceil(Math.max(...rows.map((r) => r[3])) / 10) * 10
+        const air = Math.max(1, Math.ceil(Math.max(...rows.map((r) => Math.abs(r[5])))))
+        const power = Math.max(10, Math.ceil(Math.max(...rows.map((r) => r[7])) / 10) * 10)
+        const bound = (col, by, fn = Math.max) =>
+          by * (fn === Math.max ? Math.ceil : Math.floor)(fn(...rows.map((r) => r[col])) / by)
+        const other = tape.turning ? runs.find((r) => r.turning && r !== tape) : null
+        const profiles = tape.turning
+          ? [
+              [14, -5, 20, 'Bank', 'trail'],
+              [15, -10, 10, 'Sideslip', 'hot'],
+              [16, 0, 100, 'Tail right', 'lift'],
+              [17, 0, 100, 'Tail fan', 'trail'],
+            ]
+          : tape.handling
+            ? [
+                [3, bound(3, 2, Math.min), bound(3, 2), 'Height', 'trail'],
+                [4, 0, bound(4, 2), 'Airspeed', 'lift'],
+                [10, bound(10, 20, Math.min), bound(10, 20), 'Energy', 'trail'],
+                [11, 0, Math.max(25, bound(11, 5)), 'Peak AoA', 'hot'],
+              ]
+            : [
+                [3, 0, topY, 'Altitude', 'trail'],
+                [5, -air, air, 'Vertical air', 'lift'],
+                [7, 0, power, 'Wing power', 'hot'],
+              ]
+        const lanes = []
+        for (const zone of tape.zones) {
+          ctx.fillStyle = colours.trail
+          ctx.globalAlpha = 0.08
+          ctx.fillRect(X(zone.from), 17, X(zone.until) - X(zone.from), 200)
+          ctx.globalAlpha = 1
+          ctx.fillStyle = colours.muted
+          ctx.textAlign = 'center'
+          if (plotWidth > 585) ctx.fillText(zone.name, 0.5 * (X(zone.from) + X(zone.until)), 13)
+        }
+        for (let j = 0; j < profiles.length; j++) {
+          const [col, min, max, name, color] = profiles[j]
+          const y = 18 + j * 74,
+            Y = (v) => y + 49 - (49 * (v - min)) / (max - min)
+          ctx.textAlign = 'left'
+          ctx.fillStyle = colours.muted
+          ctx.fillText(name, 0, y + 14)
+          ctx.font = '11px system-ui'
+          ctx.textAlign = 'right'
+          ctx.fillText(max, startX - 8, y + 2)
+          ctx.fillText(min, startX - 8, y + 50)
+          ctx.font = '600 12px system-ui'
+          if (col === 11) {
+            ctx.fillStyle = colours.hot
+            ctx.globalAlpha = 0.11
+            ctx.fillRect(startX, Y(max), plotWidth, Y(stallStart) - Y(max))
+            ctx.globalAlpha = 0.15
+            ctx.fillRect(startX, Y(max), plotWidth, Y(stallEnd) - Y(max))
+            ctx.globalAlpha = 1
+          }
+          const base = Y(Math.max(min, 0))
+          line(
+            ctx,
+            [
+              [startX, base],
+              [w - 23, base],
+            ],
+            colours.line,
+            1,
+          )
+          if (other) {
+            ctx.save()
+            ctx.setLineDash([4, 4])
+            line(
+              ctx,
+              other.samples.map((r) => [X(r[0]), Y(r[col])]),
+              colours.muted,
+              1.4,
+            )
+            ctx.restore()
+          }
+          line(
+            ctx,
+            rows.filter((r) => r[col] !== null).map((r) => [X(r[0]), Y(r[col])]),
+            colours[color],
+            1.7,
+          )
+          lanes.push([y, col, color])
+        }
+        const count = w < 480 ? 3 : 7
+        ctx.textAlign = 'center'
+        ctx.fillStyle = colours.muted
+        ctx.font = '11px system-ui'
+        for (let i = 0; i < count; i++) {
+          const t = (i * tape.end) / (count - 1)
+          ctx.fillText(
+            tape.handling ? (t / 120).toFixed(1) + ' s' : stamp(Math.round(t / 120) * 120, false),
+            X(t),
+            h - 6,
+          )
+        }
+        return lanes
+      }
+      const lookup = (arr, t) => {
+        let lo = 0,
+          hi = arr.length
+        while (lo + 1 < hi) {
+          const mid = Math.floor((lo + hi) / 2)
+          if (arr[mid][0] <= t) lo = mid
+          else hi = mid
+        }
+        return lo
+      }
+      let lanes = []
+      function update() {
+        tick = Math.min(tape.end, Math.max(0, Math.round(tick)))
+        slider.value = String(tick)
+        const read = lookup(tape.samples, tick),
+          r = tape.samples[read],
+          n = tape.samples[read + 1] || r
+        const q = (tick - r[0]) / (n[0] - r[0] || 1),
+          v = (i) => r[i] + q * (n[i] - r[i])
+        $('dot').style.left = xMap(v(1)) + 'px'
+        $('dot').style.top = yMap(v(2)) + 'px'
+        $('needle').style.left = startX + (plotWidth * tick) / tape.end + 'px'
+        const stats = tape.turning
+          ? [
+              [v(14).toFixed(1), '°'],
+              [v(15).toFixed(2), '°'],
+              [v(16).toFixed(0), '%'],
+              [v(17).toFixed(0), '%'],
+            ]
+          : tape.handling
+            ? [
+                [v(3).toFixed(1), 'm'],
+                [v(4).toFixed(1), 'm/s'],
+                [v(10).toFixed(1), 'J'],
+                [v(11).toFixed(1), '°'],
+              ]
+            : [
+                [v(3).toFixed(1), 'm'],
+                [r[5]?.toFixed(2), 'm/s'],
+                [r[7]?.toFixed(1), 'W'],
+              ]
+        const ctx = $('plots').getContext('2d')
+        ctx.textAlign = 'left'
+        ctx.font = 'bold 12px system-ui'
+        const names = []
+        for (let j = 0; j < lanes.length; j++) {
+          const [y, , color] = lanes[j]
+          ctx.clearRect(0, y + 20, startX - 18, 22)
+          ctx.fillStyle = colours[color]
+          const [value, unit] = stats[j],
+            s = (value ?? '—') + ' ' + unit
+          ctx.fillText(s, 0, y + 34)
+          names.push(s)
+        }
+        $('counter').textContent = stamp(tick) + ' / ' + stamp(tape.end)
+        $('at').textContent = 'Tick ' + tick.toLocaleString('en-US')
+        $('distance').textContent = tape.handling ? v(8).toFixed(1) + ' m' : (v(8) / 1000).toFixed(3) + ' km'
+        $('tired').textContent = v(6).toFixed(1) + '%'
+        $('speed').textContent = v(4).toFixed(1) + ' m/s'
+        $('beats').textContent = r[9]
+        if (tape.handling) {
+          $('balance').textContent =
+            r[12] === 0 ? 'Centred' : (r[12] > 0 ? 'Back ' : 'Forward ') + Math.abs(r[12]) + '%'
+          $('separation').textContent = r[13] + '%'
+          $('separation').classList.toggle('active', r[13] > 48)
+        }
+        selectedEvent = lookup(tape.events, tick)
+        $('jump').selectedIndex = selectedEvent
+        active = lookup(tape.changes, tick)
+        const mask = tick === tape.end && tape.phase !== 'flying' ? 0 : tape.changes[active][1]
+        const held = []
+        keys.forEach((key, i) => {
+          const down = Boolean(mask & controls[i][1])
+          key.classList.toggle('on', down)
+          if (down) held.push(controls[i][0])
+        })
+        slider.setAttribute(
+          'aria-valuetext',
+          stamp(tick) + ', ' + (held.join(' + ') || 'glide') + ', ' + names.join(', '),
+        )
+        $('prev').disabled = tick === 0
+        $('next').disabled = tick >= tape.end
+      }
+      function pause() {
+        playing = false
+        $('play').textContent = 'Play'
+      }
+      function jump(t) {
+        pause()
+        tick = t
+        update()
+      }
+      function advance(now) {
+        if (!playing) return
+        const increment = (now - last) * 0.12 * Number($('rate').value) + carry
+        last = now
+        carry = increment % 1
+        tick += Math.floor(increment)
+        update()
+        if (tick >= tape.end) pause()
+        else requestAnimationFrame(advance)
+      }
+      $('play').onclick = () => {
+        if (playing) {
+          pause()
+          return
+        }
+        if (tick >= tape.end) tick = 0
+        last = performance.now()
+        carry = 0
+        playing = true
+        $('play').textContent = 'Pause'
+        requestAnimationFrame(advance)
+      }
+      slider.oninput = () => jump(slider.valueAsNumber)
+      $('prev').onclick = () =>
+        jump(tape.changes[Math.max(0, active - (tick === tape.changes[active][0] ? 1 : 0))][0])
+      $('next').onclick = () => jump(tape.changes[active + 1]?.[0] ?? tape.end)
+      $('jump').onchange = () => jump(Number($('jump').value))
+      $('plots').onclick = (e) => jump(((e.offsetX - startX) / plotWidth) * tape.end)
+      function draw() {
+        const style = getComputedStyle(document.documentElement)
+        // Resolve theme colours through the browser for the two canvas layers.
+        const probe = document.createElement('span')
+        document.body.append(probe)
+        for (const k of ['water', 'island', 'ink', 'trail', 'muted', 'line', 'hot', 'lift']) {
+          probe.style.color = style.getPropertyValue('--' + k)
+          colours[k] = getComputedStyle(probe).color
+        }
+        probe.remove()
+        map()
+        lanes = plot()
+        update()
+      }
+      function select() {
+        const i = $('pass').selectedIndex
+        const compare = tape?.turning && runs[i].turning
+        tape = runs[i]
+        pause()
+        tick = compare
+          ? tick
+          : tape.turning
+            ? 552
+            : i === 1
+              ? Math.round(64 * 120)
+              : tape.mode === 'balance'
+                ? 779
+                : tape.mode === 'flare'
+                  ? 623
+                  : 0
+        document.querySelector('main').classList.toggle('short', tape.handling)
+        $('plots').setAttribute(
+          'aria-label',
+          tape.turning
+            ? 'Bank, sideslip, tail steering and tail fan compared with the other turn'
+            : tape.handling
+              ? 'Height, airspeed, total mechanical energy and maximum wing angle of attack against time'
+              : 'Altitude, vertical wind and wing power against flight time',
+        )
+        slider.max = tape.end
+        $('heading').textContent = titles[i]
+        $('summary').textContent =
+          results[i].replace(/\.$/, '') +
+          ' · ' +
+          (tape.handling
+            ? Math.round(tape.samples.at(-1)[8]) + ' m'
+            : (tape.samples.at(-1)[8] / 1000).toFixed(3) + ' km') +
+          ' · ' +
+          tape.strokes +
+          (tape.strokes === 1 ? ' stroke · ' : ' strokes · ') +
+          tape.work.toLocaleString('en-US') +
+          ' J of wing work'
+        // Group the long flight by region so the last turns are as easy to
+        // inspect as the first. The instrument never mutates the game.
+        const jumpList = $('jump')
+        jumpList.replaceChildren()
+        let group, chapter
+        for (const [t, name, task] of tape.events) {
+          const option = new Option(
+            stamp(t) + ' · ' + (task ? task + ' / ' + sections.length + '   ' : '') + name,
+            t,
+          )
+          if (tape.end > 150000 && task) {
+            const current = sections[task - 1]
+            if (chapter !== current) {
+              chapter = current
+              group = document.createElement('optgroup')
+              group.label = String(chapter).padStart(2, '0') + ' · ' + chapters[chapter - 1]
+              jumpList.append(group)
+            }
+            group.append(option)
+          } else jumpList.append(option)
+        }
+        $('rate').value = tape.end > 12000 ? '16' : '1'
+        $('zones').hidden = !tape.turning && tape.zones.length === 0
+        $('zones').textContent = tape.zones
+          .map(
+            (z) =>
+              z.name +
+              ' ' +
+              (z.meanWind > 0 ? '+' : '') +
+              z.meanWind.toFixed(2) +
+              ' m/s, ' +
+              z.watts.toFixed(2) +
+              ' W',
+          )
+          .join('    ·    ')
+        if (tape.zones.length) $('zones').prepend('Mean vertical wind and wing power    ·    ')
+        if (tape.turning) {
+          const slip = (mode) => Math.abs(runs.find((r) => r.mode === mode).samples[552][15]).toFixed(2)
+          $('zones').textContent =
+            'Sideslip at 4.60 s    ·    J alone ' + slip('bank') + '°    ·    D + J ' + slip('turn') + '°'
+        }
+        $('method').textContent = tape.turning
+          ? 'Solid lines show ' +
+            (tape.mode === 'turn' ? 'D + J. Dashes show J alone.' : 'J alone. Dashes show D + J.') +
+            ' Both flights start with the same stroke on weather 73. Hold for 0.30 s at 4 s, then release. A positive sideslip means the air is coming from the right. Steer toward the dot to bring it back to centre. Switch flights to compare the same tick.'
+          : tape.handling
+            ? 'Each point is a 120 Hz physics tick on weather 73. Energy combines height, ground speed and rotation. Peak AoA is the steepest wing section. Shading starts at ' +
+              stallStart +
+              '° and deepens at full separation (' +
+              stallEnd +
+              '°). Click the plots to compare moments.'
+            : 'Scripted input at 120 Hz. Key states are exact. Motion is interpolated between samples ' +
+              (tape.step / 120).toFixed(3) +
+              ' s apart. Vertical air and positive wing power are averages over the preceding sample interval. The plan view stretches the cross-shore axis to show turns.'
+        draw()
+      }
+      $('pass').onchange = select
+      new ResizeObserver(draw).observe(document.querySelector('main'))
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw)
+      select()
+    </script>
+  </body>
+</html>

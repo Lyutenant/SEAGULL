@@ -1,0 +1,16 @@
+.DS_Store
+.cache/
+.local/
+node_modules/
+.venv/
+dist/
+/Seagull.html
+/Seagull Demo.html
+coverage/
+playwright-report/
+test-results/
+*.log
+*.tsbuildinfo
+.env*
+*.dat
+*.wav
