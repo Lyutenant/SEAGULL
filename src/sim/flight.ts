@@ -54,6 +54,35 @@ export const tune = {
   stallTravel: [0.061, 0.052, 0.034],
   bellyCdA: 0.042,
 }
+// Read-only inputs to the feather rig. Filter at the physics rate so a gust
+// between frames still shows up. None of these values feed back into forces.
+class PanelResponse {
+  pressure = 0
+  angle = 0
+  separation = 0
+  gust = 0
+  private meanWind = new V()
+  private initial = true
+  observeWind(wind: V) {
+    // A bank changes the body axes, even in completely uniform wind.
+    // Measure fluctuations in world space, before rotating the sample.
+    if (this.initial) this.meanWind.copy(wind)
+    this.initial = false
+    this.meanWind.lerp(wind, DT / 0.18)
+    this.gust = lerp(this.gust, wind.distanceTo(this.meanWind), DT / 0.055)
+  }
+  observeLoad(panel: Surface, normal: V, area: number) {
+    this.pressure = lerp(this.pressure, panel.force.dot(normal) / area, DT / 0.045)
+    this.angle = lerp(this.angle, Math.abs(panel.alpha), DT / 0.055)
+    this.separation = lerp(this.separation, panel.stall, DT / 0.04)
+  }
+  blend(a: PanelResponse, b: PanelResponse, t: number) {
+    this.pressure = lerp(a.pressure, b.pressure, t)
+    this.angle = lerp(a.angle, b.angle, t)
+    this.separation = lerp(a.separation, b.separation, t)
+    this.gust = lerp(a.gust, b.gust, t)
+  }
+}
 export class Wing {
   stroke = 0
   atStop = 0
@@ -63,6 +92,7 @@ export class Wing {
   effort = 0
   flutter = 0
   buffet = 0
+  readonly response = tune.area.map(() => new PanelResponse())
   incidence = tune.incidence.map((a) => a * rad)
   readonly joints = [new V(), new V(), new V(), new V()]
   constructor(readonly side: number) {
@@ -103,6 +133,8 @@ export class Wing {
 export class Pose {
   p = new V()
   q = new Q()
+  // Air streaming past the torso in body axes, +Z toward the tail (m/s).
+  flow = new V()
   // p tracks the total centre of mass. cg is its position in the torso rig.
   cg = new V()
   balance = 0
@@ -136,6 +168,7 @@ export class Pose {
   blend(a: Pose, b: Pose, t: number) {
     this.p.lerpVectors(a.p, b.p, t)
     this.q.slerpQuaternions(a.q, b.q, t)
+    this.flow.lerpVectors(a.flow, b.flow, t)
     this.cg.lerpVectors(a.cg, b.cg, t)
     this.balance = lerp(a.balance, b.balance, t)
     this.steer = lerp(a.steer, b.steer, t)
@@ -145,7 +178,10 @@ export class Pose {
         r = b.wings[i]
       wing.flutter = lerp(l.flutter, r.flutter, t)
       wing.rate = lerp(l.rate, r.rate, t)
-      for (let j = 0; j < 3; j++) wing.incidence[j] = lerp(l.incidence[j], r.incidence[j], t)
+      for (let j = 0; j < 3; j++) {
+        wing.incidence[j] = lerp(l.incidence[j], r.incidence[j], t)
+        wing.response[j].blend(l.response[j], r.response[j], t)
+      }
       wing.stroke = lerp(l.stroke, r.stroke, t)
       wing.twist = lerp(l.twist, r.twist, t)
       wing.fold = lerp(l.fold, r.fold, t)
@@ -303,6 +339,7 @@ export class Flight extends Pose {
     inv.copy(this.q).invert()
     this.field.sample(this.p, t, wind)
     air.subVectors(this.v, wind).applyQuaternion(inv)
+    this.flow.copy(air).negate()
     this.chestFlow = -air.z
     this.speed = air.length()
     this.slip = Math.atan2(air.x, Math.hypot(air.y, air.z))
@@ -367,6 +404,7 @@ export class Flight extends Pose {
         span.z = 0
         span.normalize()
         this.local(s, t)
+        w.response[j].observeWind(wind)
         const incidence = (tune.incidence[j] + w.twist * (0.76 + j * 0.16)) * rad
         this.load(
           s,
@@ -375,6 +413,7 @@ export class Flight extends Pose {
           compliance,
           extraDrag,
         )
+        w.response[j].observeLoad(s, normal, tune.area[j])
         w.incidence[j] = s.incidence
         w.flutter = Math.max(w.flutter, s.stall)
         const movingMass = s.force.dot(shift)

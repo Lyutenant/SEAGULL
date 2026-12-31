@@ -13,6 +13,7 @@ import { Shapes } from './shape'
 
 const dir = new V(),
   point = new V(),
+  inverse = new T.Quaternion(),
   wind = new V()
 export class View {
   renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
@@ -127,6 +128,13 @@ export class View {
       impact = g.phase === 'impact' || g.phase === 'lost'
     const time = idle ? idleTime : Math.max(0, g.time + (g.impactTicks + alpha - 1) * DT)
     pose.blend(g.prev, g.bird, alpha)
+    if (idle || impact) {
+      // There are no panel loads on the perch or during the tumble.
+      // Ignore the stored launch velocity until the bird pushes off.
+      g.weather.sample(pose.p, time, pose.flow)
+      if (impact) pose.flow.sub(g.bird.v)
+      pose.flow.applyQuaternion(inverse.copy(pose.q).invert())
+    }
     if (idle) {
       for (const w of pose.wings) {
         w.stroke = 0.017 + 0.009 * Math.sin(time * 2.1)

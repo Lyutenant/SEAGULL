@@ -17,6 +17,14 @@ The gull flies at 120 physics steps per second. Run `npm run lab` from the repos
 - [Tricks](../src/sim/tricks.ts) tracks the bank, approach distance, wing posture, boat clock, passage through both tunnel openings, cargo and drops. [Soft contacts](../src/sim/collect.ts) compare 20 moving probes to moving balloon and parcel shapes and the ribbon segments used by the renderer. Drop height follows gravity. Horizontal velocity relaxes toward the wind sampled at release. The [guidance display](../src/view/navigation.ts) projects the present ground track without steering the bird.
 - Simplifications include analytic flow, an initial push-off speed, bounded dynamic pressure at extreme speeds, stylized surface waves and approximate collision volumes. Small decoration, fine rigging and distant background terrain are visual. The head stabilizes independently and tail motion is exaggerated for readability.
 
+## How the feathers show airflow
+
+The [gull rig](../src/view/gull.ts) reads the air moving past the torso in body coordinates. The head feathers use that same flow rotated into the stabilised head's frame. On the perch they feel the breeze with the bird at rest. A steady headwind at a given airspeed produces the same feather motion as flying at that airspeed in still air.
+
+Each wing panel records normal force divided by its reference area, absolute angle of attack, separation and the change in local wind from a 0.18 s moving average. Measuring wind changes in world coordinates keeps a bank in steady air from triggering a gust. These signals are smoothed over 40–55 ms at 120 Hz, then interpolated with the pose. A gliding outer panel typically carries about 30 Pa. More pressure bends the black tips up. The shorter feathers start lifting about 2° before the stall threshold. Local separation drives faster flutter.
+
+The feather flex is exaggerated for the chase camera. The rig leaves the flight forces, joint paths, tail trim, contact probes and scoring unchanged. [Loose feathers](../src/view/life.ts) follow the same weather field in short steps with an assumed settling speed of 0.32 m/s. The [feather tests](../tests/feathers.test.ts) check the mesh response to steady wind, a one-sided gust and a restart at different render rates.
+
 ## Measured in the isolated flight lab
 
 Each of [the energy experiments](../tools/energy.ts) starts after 20 s of gliding in still air, at 11.24 m/s. The last column measures the entire six seconds including any descent. Stall time is the first wing section reaching half separation.

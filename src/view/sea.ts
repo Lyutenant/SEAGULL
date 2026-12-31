@@ -63,6 +63,12 @@ const waterMat = `
 varying float bank;
 uniform sampler2D chop;
 uniform vec2 center;
+float windrow(vec2 p,vec2 along){
+ // Sample along the local wind, keeping the noise anchored in world space.
+ vec2 uv=p*vec2(.93,2.5);
+ vec2 dx=along*vec2(.55,1.5);
+ return .5*n(uv)+.25*(n(uv-dx)+n(uv+dx));
+}
 void main(){
  vec2 p=vWorld.xz;
  float inland=smoothstep(10240.,10525.,-p.y)*(1.-smoothstep(12235.,12560.,-p.y));
@@ -85,6 +91,17 @@ void main(){
  float middle=(n(uv*vec2(.083,.23))-.5)*.16;
  float detail=1.-smoothstep(84.,395.,farD);
  float slope=n(uv*vec2(.72,2.71))+n((uv+time*.25)*vec2(1.55,5.2))-.99;
+ // Dark, rough patches and pale windrows on open water. Two overlapping
+ // two-second drifts keep the foam aligned to the local surface wind
+ // without stretching the texture over a long run.
+ float roughness=smoothstep(1.4,4.8,length(local))*detail*(1.-inland);
+ vec2 along=local/max(.01,length(local));
+ float age=fract(time*.5);
+ vec2 a=p-local*(age*2.-1.);
+ vec2 b=p-local*(fract(age+.5)*2.-1.);
+ float rows=mix(windrow(b,along),windrow(a,along),1.-abs(2.*age-1.));
+ slope*=1.+.55*roughness;
+ col*=1.-.13*roughness;
  vec3 norm=normalize(vec3(.124*slope+.075*wave+middle,1.,(rip-.5)*.24+.11*wave+middle));
  norm=mix(vec3(0.,1.,0.),norm,.17+.83*detail);
  float spec=max(dot(norm,normalize(view+sunlight())),0.);
@@ -98,6 +115,7 @@ void main(){
  float rollers=pow(.5+.5*cos(line*.65),5.)*(1.-smoothstep(3.,39.,depth));
  float foam=smoothstep(.74,1.13,froth+rollers*.81+.68*(1.-smoothstep(.1,4.8,depth)));
  foam+=.7*smoothstep(.73,.88,froth+wave*.10+streak*.033);
+ foam+=.65*roughness*smoothstep(.68,.89,rows+.07*wave);
  col=mix(col,vec3(.094,.45,.458)+.23*reef+.045*slope,inland*.73);
  col=mix(col,vec3(.93,1.,.998),clamp(foam*(1.-.84*inland),0.,1.));
  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0

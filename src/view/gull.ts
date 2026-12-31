@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { V, clamp, lerp } from '../sim/common'
+import { V, clamp, ease, lerp, rad } from '../sim/common'
 import { Pose, Wing, headPose, tune } from '../sim/flight'
 import { mesh, colors } from './shape'
 
@@ -10,9 +10,17 @@ const snowy = 0xfffdfa,
   ochre = 0xf9ad1d
 const p = new V(),
   dir = new V(),
-  cross = new V()
+  cross = new V(),
+  headFlow = new V(),
+  inverse = new T.Quaternion()
 const plumage = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, side: T.DoubleSide })
+// Thin white vanes catch light even with the sun behind them.
+const down = plumage.clone()
+down.emissive.setHex(0x8c96a2)
 const white = new T.Color(snowy)
+// Local wind change in m/s. Keep a still silhouette in smooth air,
+// reaching full ripple in the gusts on the exposed bridge crossing.
+const ruffle = (change: number) => ease(0.018, 0.27, change)
 class Skin {
   xyz: number[] = []
   tint: number[] = []
@@ -29,11 +37,11 @@ class Skin {
           this.tri.push(i - cols - 2, i - 1, i, i - cols - 2, i, i - cols - 1)
       }
   }
-  build(root: T.Group) {
+  build(root: T.Group, material = plumage) {
     this.geo.setIndex(this.tri)
     this.geo.setAttribute('position', new T.Float32BufferAttribute(this.xyz, 3))
     this.geo.setAttribute('color', new T.Float32BufferAttribute(this.tint, 3))
-    const m = new T.Mesh(this.geo, plumage)
+    const m = new T.Mesh(this.geo, material)
     m.castShadow = m.receiveShadow = true
     m.frustumCulled = false
     root.add(m)
@@ -94,7 +102,10 @@ function body(root: T.Group) {
 }
 const lead = [-0.119, -0.145, -0.112, -0.052],
   back = [0.129, 0.112, 0.076, 0.01]
-function section(w: Wing, t: number, v: number, out: V) {
+// The black tips are the most visible part of the wing when seen edge-on.
+// About 30 Pa supports the outer panel in a glide. Bend the whole web a
+// little under load, then let the individual feather ends move freely.
+function section(w: Wing, t: number, v: number, bend: number, out: V) {
   const s = clamp(t, 0, 0.99999) * 3,
     i = Math.floor(s),
     u = s - i
@@ -109,7 +120,9 @@ function section(w: Wing, t: number, v: number, out: V) {
   cross.set(-dir.y, dir.x, 0)
   const pitch = lerp(w.incidence[i], w.incidence[Math.min(i + 1, 2)], u)
   const camber = 0.11 * chord * Math.sin(Math.PI * clamp(v)) - 0.018 * w.fold * v
-  out.lerpVectors(x, end, u).addScaledVector(cross, camber - depth * Math.sin(pitch))
+  const curve = Math.max(0, (t - 0.52) / 0.48)
+  out.lerpVectors(x, end, u).addScaledVector(cross, camber - depth * Math.sin(pitch) + bend * curve * curve)
+  if (t > 1) out.addScaledVector(dir, w.side * (t - 1) * 0.92)
   out.z += depth * Math.cos(pitch)
   return out
 }
@@ -122,7 +135,7 @@ class Plumage {
         const primary = j >= 13
         this.skin.patch(10, 4, (u, v) => {
           const dark = primary && u > (20 - j) * 0.047 + 0.129 && row === 0
-          const dot = dark && (u > 0.9 || (j > 18 && u > 0.52 && u < 0.66))
+          const dot = dark && (u >= 0.9 || (j > 18 && u > 0.52 && u < 0.66))
           return new T.Color(dot ? snowy : dark ? black : row ? mantle : pearl)
             .multiplyScalar((0.72 + 0.25 * u + 0.05 * (j % 2)) * (0.9 + v * 0.1))
             .lerp(white, !dark && u > 0.87 && row === 0 ? 0.9 : 0)
@@ -130,11 +143,12 @@ class Plumage {
       }
     this.skin.build(parent)
   }
-  draw(w: Wing, t: number) {
+  draw(w: Wing, t: number, fast: number, flying: boolean) {
     const skin = this.skin
+    const bend = flying ? 0.041 * Math.tanh((w.response[2].pressure - 25) / 22) : 0
     for (let i = 0; i <= 24; i++)
       for (let j = 0; j <= 8; j++) {
-        section(w, i / 24, j / 8, p)
+        section(w, i / 24, j / 8, bend, p)
         skin.vertex(p.x, p.y, p.z)
       }
     // Each overlapping flight feather roots in the same curved panel as its neighbours.
@@ -142,30 +156,88 @@ class Plumage {
       for (let j = 0; j < 21; j++) {
         const base = (j + 0.32) / 21,
           outer = clamp((j - 12) / 8)
+        // Interpolate between the pressure centres. A sharp gust can arrive
+        // at the wrist before the shoulder, or reach only one side.
+        const panel = clamp(3 * base - 0.5, 0, 2)
+        const a = w.response[Math.floor(panel)],
+          b = w.response[Math.ceil(panel)],
+          f = panel % 1
+        const gust = flying ? ruffle(lerp(a.gust, b.gust, f)) : 0
+        const stall = flying ? lerp(a.separation, b.separation, f) : 0
+        const peel = flying
+          ? ease(tune.stallStart - 2, tune.stallStart + 2, lerp(a.angle, b.angle, f) / rad)
+          : 0
+        const spread = clamp(0.37 * (1 - fast) + 0.24 * gust + 0.29 * peel + 0.65 * stall)
+        const ripple = gust * (0.018 * Math.sin(26 * t - j * 0.97) + 0.008 * Math.sin(49 * t - j * 1.37))
+        const shake = stall * (0.03 * Math.sin(79 * t + j * 1.7) + 0.013 * Math.sin(55 * t - j * 2.15))
+        const flex =
+          (0.55 + 0.45 * outer) * (ripple + shake + peel * (row ? 0.027 : 0.013)) +
+          outer *
+            (0.004 * Math.sin(12 * t + j) * clamp(Math.abs(w.rate) * 0.35) + spread * 0.009 * ((j % 3) - 1))
         for (let i = 0; i <= 10; i++)
           for (let k = 0; k <= 4; k++) {
             const u = i / 10,
               v = k / 4 - 0.5
             const width =
-              (0.081 + 0.017 * outer) * (1 - 0.4 * outer * u) * Math.sqrt(1 - Math.pow(u, 6) * 0.997)
-            const shift = (outer * 0.122 - 0.014) * (row ? 0.52 : 1) * u
+              (0.081 + 0.017 * outer) *
+              (1 - (0.38 + 0.26 * spread) * outer * u) *
+              Math.sqrt(1 - u ** 6 * 0.997)
+            const shift = (outer * (0.106 + 0.026 * spread) - 0.014) * (row ? 0.52 : 1) * u
             const at = base + shift + v * width
-            section(w, at, (row ? 0.17 : 0.51) + u * (row ? 0.64 : 0.83), p)
-            const tip = Math.max(0, at - 1)
-            p.x += w.side * tip * 0.92
-            p.y +=
-              0.0035 +
-              row * 0.0075 +
-              0.002 * (1 - 4 * v * v) -
-              (0.001 * j) / 21 +
-              tip * (w.stroke * -0.75 + 0.11) +
-              u *
-                outer *
-                (0.004 * Math.sin(12 * t + j) * clamp(Math.abs(w.rate) * 0.35) +
-                  0.03 * Math.sin(85 * t + j * 0.85) * w.flutter)
-            p.z += u * (row ? 0 : 0.062) * outer + (1 - Math.abs(v)) * 0.006
+            section(w, at, (row ? 0.17 : 0.51) + u * (row ? 0.64 : 0.83), bend, p)
+            // Use the local section normal even on a steep downstroke.
+            p.addScaledVector(cross, 0.0035 + row * 0.0075 + 0.002 * (1 - 4 * v * v) + flex * u * u)
+            p.z += u * (row ? 0 : 0.055 + fast * 0.026) * outer + (1 - Math.abs(v)) * 0.006
             skin.vertex(p.x, p.y, p.z)
           }
+      }
+    skin.done()
+  }
+}
+// Short overlapping contour feathers. The crown moves with the steady head,
+// while the two rows on the mantle follow the bank of the body.
+class Contours {
+  skin = new Skin()
+  private half: number
+  constructor(
+    parent: T.Group,
+    private crown: boolean,
+  ) {
+    this.half = crown ? 1 : 2
+    for (let row = 0; row < (crown ? 1 : 2); row++)
+      for (let j = -this.half; j <= this.half; j++)
+        this.skin.patch(8, 4, (u, v) =>
+          new T.Color(crown ? pearl : 0x586e86)
+            .lerp(white, (crown ? 0.85 : 0.38) * u + (v === 0.5 ? 0.14 : 0))
+            .multiplyScalar(1 - 0.39 * Math.abs(v - 0.5)),
+        )
+    this.skin.build(parent, crown ? down : plumage)
+  }
+  draw(flow: V, t: number, gust: number) {
+    const { skin, crown } = this
+    const lean = Math.tanh((6 * flow.x) / (3 + Math.abs(flow.z)))
+    const raised = 1 - ease(4, 16, flow.z) + clamp(flow.y * 0.24, -0.2, 0.5)
+    for (let row = 0; row < (crown ? 1 : 2); row++)
+      for (let j = -this.half; j <= this.half; j++) {
+        const edge = Math.abs(j) / this.half
+        const length = (crown ? 0.117 : 0.155) - (crown ? 0.017 : 0.036) * edge
+        const ripple = gust * (0.012 + 0.014 * Math.sin(38 * t + j - 2 * row))
+        for (let i = 0; i <= 8; i++) {
+          const u = i / 8,
+            tip = u * u
+          const width = (crown ? 0.031 : 0.052) * (1 - 0.47 * tip) * Math.sqrt(1 - 0.999 * u ** 4)
+          const x = crown
+            ? 0.015 * j * (1 + 0.47 * u) + 0.1 * lean * tip
+            : 0.031 * j * (1 + 0.21 * u) + 0.056 * lean * tip
+          const z = (crown ? -0.069 : -0.061 + 0.072 * row) + length * u * (1 - 0.19 * Math.abs(lean))
+          const y = crown
+            ? 0.102 + (0.055 + raised * 0.059) * u + (0.007 * j - 0.019 * edge - 0.026 + ripple) * tip
+            : 0.113 - 0.012 * row - 0.025 * edge * edge + 0.04 * u + (0.022 * raised - 0.051 + ripple) * tip
+          for (let k = 0; k <= 4; k++) {
+            const v = k / 4 - 0.5
+            skin.vertex(x + width * v, y - width * (0.4 * v * v + v * j * 0.17), z)
+          }
+        }
       }
     skin.done()
   }
@@ -177,6 +249,8 @@ export class Gull {
   eyes: T.Group[] = []
   tail = new Skin()
   private shapeBody = body(this.root)
+  readonly crown = new Contours(this.head, true)
+  readonly mantle = new Contours(this.root, false)
   wings = [new Plumage(this.root), new Plumage(this.root)]
   snack: T.Mesh
   constructor(parent: T.Object3D) {
@@ -236,8 +310,12 @@ export class Gull {
     const blink = clamp(1 - Math.abs(((t + 0.34) % 4.16) - 2.1) * 12)
     for (const eye of this.eyes) eye.scale.y = 1 - 0.95 * blink
     this.snack.visible = food
+    const gust = crash ? 0 : ruffle(Math.max(b.wings[0].response[0].gust, b.wings[1].response[0].gust))
+    this.crown.draw(headFlow.copy(b.flow).applyQuaternion(inverse.copy(h.quaternion).invert()), t, gust)
+    this.mantle.draw(b.flow, t, gust)
+    const fast = ease(4, 16, b.flow.z)
     this.wings.forEach((w, i) => {
-      w.draw(b.wings[i], t)
+      w.draw(b.wings[i], t, fast, !idle && !crash)
       this.legs[i].position.z = 0.08 + (0.029 * b.balance) / tune.balanceMax
       this.legs[i].rotation.x = idle
         ? -0.08

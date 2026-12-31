@@ -113,6 +113,12 @@ Angle of attack (AoA) measures how steeply each wing section meets its local air
 
 ## Read the wind
 
+Watch the gull while you're lining up a pass. The little white tuft and the feathers on the back lean with the air flowing over the bird. They lie flatter as you pick up speed. If they sweep sideways, you're slipping through the air. Try steering toward the gold dot under Balance to bring them back to centre.
+
+The black wingtips bend up as they take more load and relax as they unload. A gust can ripple across one wing first. A stall looks different. The feathers lift apart and shake rapidly where the air breaks away. Ease the beak down and let the wings open.
+
+Look ahead for loose feathers rising beside the hotels or cliffs. Other gulls hold their wings out in the lift. Over the water, watch for rough patches, streaks of foam and spray blowing off the breakers.
+
 The top right arrow points **where the air is going**. The top of its ring is straight ahead relative to your beak. The arrow's shadow lies in the horizontal plane. The dotted line shows its vertical component. The large number is total speed. Rise and sink give the vertical speed in m/s. Green marks rising air, orange marks sinking air. The left readout shows the bird's speed through the air and height above sea level.
 
 **H → New weather** starts at the nest with a different prevailing pattern and a fresh gust sequence. **R** repeats the current weather, moving hands and boats from time zero. The nest, guide and diagnostics show the seed. For repeatable starts try 73 (light breeze), 1 (following breeze), 98 (headwind) or 851 (onshore gusts).

@@ -140,6 +140,16 @@ npm run check:demo -- full webkit
 
 ## Measured on the development Mac
 
+### Wind and feather update
+
+The [wind cue tests](../tests/feathers.test.ts) run with `npm test`. To inspect the motion on seed 73, run `npm run browser -- handling` for the bank and stall recovery, then `npm run replay -- recorded` and `npm run browser -- recorded` for the hotel and bridge. Both Chrome and Playwright WebKit finished the accelerated replay at tick 169,567 with both fries, all 140 tasks and 17,407.96 m flown. All seven offline demos passed in both engines.
+
+On the M1 Pro MacBook Pro, Chrome 159.0.8154.113 at 1920 × 1080 averaged 60.00 FPS in two 12-second samples near the hotels and the bridge. Each test ran the recorded keys from the nest, then restored native browser timing at tick 52,200 or 58,080. Each sample contained 721 requestAnimationFrame intervals, with a 16.7 ms 95th percentile and a 16.8 ms maximum.
+
+The Chrome cold launch transferred 2,581,865 bytes including response overhead, with 2,574,665 bytes of encoded bodies. The 26 files in `dist/` total 5,790,597 bytes. The separate offline game is 6,039,173 bytes and the demo is 6,165,226 bytes.
+
+### Original release measurements
+
 The MacBook Pro (MacBookPro18,3) uses an Apple M1 Pro running macOS 27.2.1. Chrome 159.0.8154.113 reported ANGLE Metal. Playwright WebKit 27.2 reported Apple GPU. Each browser used a fresh profile at 1920 × 1080 and device scale 1. These figures measure intervals between requestAnimationFrame callbacks on the browser clock during seed 73 replays.
 
 | Flight | Frame intervals | Mean FPS | p95 | Longest | Over 25 ms | Audio peak |
