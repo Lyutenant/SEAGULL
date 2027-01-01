@@ -40,9 +40,28 @@ function feather() {
   geo.computeVertexNormals()
   return geo
 }
+// Six stitched panels. Separate vertices at the seams keep the colours
+// crisp even when the ball fills the screen on the return.
+function beachBall() {
+  const g = new T.SphereGeometry(0.5, 48, 24).toNonIndexed()
+  const uv = g.getAttribute('uv')
+  const panels = [colors.red, colors.white, colors.blue, colors.white, colors.orange, colors.white]
+  const tint = new T.Color(),
+    tints: number[] = []
+  for (let i = 0; i < uv.count; i += 3) {
+    const u = (uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2)) / 3
+    const v = (uv.getY(i) + uv.getY(i + 1) + uv.getY(i + 2)) / 3
+    tint.set(v < 0.125 || v > 0.875 ? colors.lemon : panels[Math.floor(u * 6)])
+    for (let j = 0; j < 3; j++) tint.toArray(tints, (i + j) * 3)
+  }
+  return g.setAttribute('color', new T.Float32BufferAttribute(tints, 3))
+}
 const forms = {
+  beach: beachBall(),
   feather: feather(),
   cube: new T.BoxGeometry(),
+  spectator: new T.IcosahedronGeometry(0.5),
+  spark: new T.SphereGeometry(0.5, 8, 5),
   ball: new T.SphereGeometry(0.5, 12, 8),
   stone: new T.DodecahedronGeometry(0.5),
   pebble: new T.IcosahedronGeometry(0.5, 1),
@@ -61,6 +80,8 @@ const matrix = new T.Matrix4(),
   diff = new V(),
   up = new V(0, 1, 0),
   c = new T.Color()
+const painted = new T.MeshLambertMaterial({ vertexColors: true })
+const glow = new T.MeshBasicMaterial()
 const lit = new T.MeshLambertMaterial({ color: 0xffffff })
 const vane = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, emissive: 0x383d49 })
 const mats = new Map<number, T.Material>()
@@ -155,7 +176,11 @@ export class Shapes {
           b.model.dispose()
         }
         const count = this.dynamic ? Math.max(32, Math.ceil(n * 1.35)) : n
-        const mesh = new T.InstancedMesh(forms[shape], shape === 'feather' ? vane : lit, count)
+        const mesh = new T.InstancedMesh(
+          forms[shape],
+          shape === 'beach' ? painted : shape === 'spark' ? glow : shape === 'feather' ? vane : lit,
+          count,
+        )
         mesh.castShadow = mesh.receiveShadow = true
         mesh.frustumCulled = !this.dynamic
         mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)

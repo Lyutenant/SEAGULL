@@ -28,7 +28,7 @@ try {
       tape.summary.seed,
   )
   console.log('Watching ' + mode + '. Leave the window focused. Close it to exit.')
-  await page.waitForFunction(() => window.flightStatus?.().ready === 18)
+  await page.waitForFunction(() => window.flightStatus?.().ready === 24)
   await page.mouse.click(9, 9)
   await new Promise<void>((r) => page.on('close', () => r()))
 } finally {

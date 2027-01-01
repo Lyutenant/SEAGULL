@@ -67,6 +67,7 @@
     line-height: 1.16;
   }
   #deck p {
+    white-space: pre-line;
     font-size: 15px;
     line-height: 1.36;
     color: #f1f7f9;
@@ -116,6 +117,14 @@
     font-size: 15px;
     font-weight: 750;
   }
+  #school #rate[aria-pressed='true'] {
+    color: var(--sea);
+    background: var(--gold);
+  }
+  #school #rate {
+    min-width: 3em;
+  }
+  #school #rate,
   #school #exit {
     font-size: 12px;
     padding: 7px 10px;
@@ -215,7 +224,7 @@
     box-shadow: 0 0 0 1px #0a293ecc;
   }
   #unit {
-    max-width: 47vw;
+    max-width: min(315px, 47vw);
   }
   #school .full {
     background: none;
@@ -223,10 +232,12 @@
     color: var(--gold);
     font-size: 13px;
   }
-  #school #long {
+  #school #long,
+  #school #shortcut {
     margin-top: 10px;
   }
-  #school #long:hover {
+  #school #long:hover,
+  #school #shortcut:hover {
     background: #ffffff1e;
   }
   @media (max-width: 1270px) {
@@ -237,6 +248,14 @@
     }
     #school #deck {
       bottom: 3vh;
+    }
+  }
+  @media (max-width: 1360px) {
+    #school #pilot {
+      display: none;
+    }
+    #school #rail {
+      gap: 8px;
     }
   }
   @media (max-width: 1130px) {
@@ -286,11 +305,31 @@
       letter-spacing: 1px;
     }
   }
+  #school #lead-in {
+    top: 45%;
+    padding: 18px 22px;
+    font-size: 16px;
+    max-width: 88vw;
+  }
+  #lead-in small {
+    display: block;
+    color: var(--gold);
+    margin-top: 6px;
+  }
+  #school #shortcut {
+    color: #9ff9df;
+  }
+  body.choosing :is(#route, #mark, #sight, #note, #warning, #hint, #cameo) {
+    display: none !important;
+  }
+  body.choosing #deck {
+    width: min(554px, 93vw);
+  }
 </style>
 <aside id="school" aria-label="Flight lessons" hidden>
   <div class="center glass" id="chooser">
-    <span class="overline">Flight lessons</span>
-    <select id="unit" aria-label="Choose a lesson"></select>
+    <span class="overline">Lessons &amp; tricks</span>
+    <select id="unit" aria-label="Choose a lesson or trick"></select>
   </div>
   <div class="center glass" id="deck">
     <div id="eyebrow" class="overline"></div>
@@ -303,12 +342,26 @@
       </button>
       <button type="button" id="practice">Try it yourself</button>
     </div>
-    <button id="long" type="button" class="full">Watch the whole coast · 24 min →</button>
+    <button id="shortcut" type="button" class="full">Watch the roller coaster →</button>
+    <button id="long" type="button" class="full">Watch the whole coast →</button>
+  </div>
+  <div id="lead-in" class="center glass" hidden>
+    <b id="preparing"></b>
+    <small>Replaying earlier keys from the nest…</small>
   </div>
   <div class="center glass" id="rail" hidden>
     <span class="overline" id="pilot"></span>
     <span id="elapsed"></span>
     <div id="keycaps" aria-label="Held keys"></div>
+    <button
+      id="rate"
+      type="button"
+      title="Toggle half-speed replay"
+      aria-label="Half-speed replay"
+      aria-pressed="false"
+    >
+      1×
+    </button>
     <button id="exit" type="button" title="Back to the nest (R)">Nest</button>
     <div id="progress"></div>
   </div>
@@ -326,7 +379,13 @@
   // in the original game. There is no write access to the simulated bird.
   ;(() => {
     const el = (id) => document.getElementById(id)
-    const { runs, defaults, launch, total } = JSON.parse(el('practice-data').textContent)
+    const { runs, defaults, launch, total, reviews } = JSON.parse(el('practice-data').textContent)
+    const full = runs[0]
+    for (const trick of reviews) {
+      trick.tape = full.tape
+      trick.seed = full.seed
+      runs.push(trick)
+    }
     const url = new URL(location.href)
     const initial = runs.find((item) => item.id === url.searchParams.get('lesson')) || runs[0]
     let r = initial
@@ -340,7 +399,20 @@
     }
     document.title = 'Seagull · ' + r.name
     const clock = (t) => Math.floor(t / 7200) + ':' + String(Math.floor(t / 120) % 60).padStart(2, '0')
-    runs.forEach((item, i) => el('unit').add(new Option('0' + (i + 1) + '   ' + item.name, item.id)))
+    const group = (name, items) => {
+      const section = document.createElement('optgroup')
+      section.label = name
+      for (const item of items)
+        section.append(
+          new Option((item.guide ? String(item.target).padStart(2, '0') + '  ' : '') + item.name, item.id),
+        )
+      el('unit').append(section)
+    }
+    group(
+      'Flights and lessons',
+      runs.filter((item) => !item.guide),
+    )
+    group('Watch or try a trick', reviews)
     el('unit').value = r.id
     el('unit').onchange = () => {
       r = runs.find((item) => item.id === el('unit').value)
@@ -363,6 +435,7 @@
       caps.forEach((cap, i) => (cap.textContent = keyName(i)))
     }
     let mode = 'menu',
+      handoff = false,
       next = 0,
       held = 0,
       release = 0,
@@ -387,91 +460,130 @@
     let climbResult = ''
     function home(completed = false) {
       bindings()
-      const [title, description] = {
-        opening: [
-          'First turn, first offence.',
-          'Bank between the kites, pop a balloon, split the towers, target a cat, steal a fry and shake a drone. Watch the lit keys.',
-        ],
-        climb: [
-          'Short press, long release.',
-          'Let the kites go by for this drill. Tap ' +
-            keyName(6) +
-            ' twice a second. On the third tap, hold ' +
-            keyName(5) +
-            ' for half a second to gain speed as you climb. Watch the change since launch.',
-        ],
-        turn: [
-          'Left. Right. Left.',
-          'Tap ' +
-            keyName(6) +
-            ' to launch. Watch how briefly ' +
-            label(9) +
-            ' and ' +
-            label(6) +
-            ' steer the gull. Follow the flight dot between the corners.',
-        ],
-        retry: [
-          'The one that got away.',
-          'Watch a missed fry, a long turn over the sea and another pass at the same moving hand.',
-        ],
-        kites: [
-          'One tap misses.',
-          'The gull tries the launch with ' +
-            keyName(6) +
-            ' alone. Watch the big turn out over the water to earn the bank on a second approach.',
-        ],
-        chase: [
-          'Still being followed.',
-          'After the fry, watch the gull miss the tunnel, circle the beach with the drone in pursuit and finally thread both openings.',
-        ],
-        course: [
-          'Two fries, one life.',
-          'All ' +
-            total +
-            ' tasks in real time. The recording sends only key presses and releases. Press H to pause or R to stop.',
-        ],
-      }[r.id]
+      const preview = !!r.guide
+      const [title, description] = preview
+        ? [r.name, r.guide.replace(/\{(\d)\}/g, (_, i) => keyName(+i))]
+        : {
+            opening: [
+              'First turn, first offence.',
+              'Bank between the kites, pop a balloon, split the towers, target a cat, steal a fry and shake a drone. Watch the lit keys.',
+            ],
+            climb: [
+              'Short press, long release.',
+              'Let the kites go by for this drill. Tap ' +
+                keyName(6) +
+                ' twice a second. On the third tap, hold ' +
+                keyName(5) +
+                ' for half a second to gain speed as you climb. Watch the change since launch.',
+            ],
+            turn: [
+              'Left. Right. Left.',
+              'Tap ' +
+                keyName(6) +
+                ' to launch. Watch how briefly ' +
+                label(9) +
+                ' and ' +
+                label(6) +
+                ' steer the gull. Follow the flight dot between the corners.',
+            ],
+            retry: [
+              'The one that got away.',
+              'Watch a missed fry, a long turn over the sea and another pass at the same moving hand.',
+            ],
+            kites: [
+              'One tap misses.',
+              'The gull tries the launch with ' +
+                keyName(6) +
+                ' alone. Watch the big turn out over the water to earn the bank on a second approach.',
+            ],
+            chase: [
+              'Still being followed.',
+              'After the fry, watch the gull miss the tunnel, circle the beach with the drone in pursuit and finally thread both openings.',
+            ],
+            course: [
+              'From fry thief to Golden Gull.',
+              'Watch all ' +
+                total +
+                ' tricks or pick one from the menu above. Watch the lit keys. Click 1× for half speed, press H for instructions or R for the nest.',
+            ],
+          }[r.id]
       document.title = 'Seagull · ' + r.name
-      el('long').hidden = r.id === 'course'
+      text(
+        'long',
+        r.id === 'course' ? 'Watch the opening lesson · 52 s →' : 'Watch the whole coast · 10 min →',
+      )
       el('unit').value = r.id
       text('headline', title)
       text('description', description)
-      text('eyebrow', 'Seed ' + r.seed + '   ·   ' + clock(r.end) + '   ·   Real time')
-      text('watchLabel', completed ? 'Watch again' : 'Watch flight')
+      text(
+        'eyebrow',
+        preview
+          ? 'Trick ' + r.target + ' / ' + total + '   ·   ' + clock(r.end - r.start) + '   ·   Key replay'
+          : 'Seed ' + r.seed + '   ·   ' + clock(r.end) + '   ·   Real time',
+      )
+      text('watchLabel', completed ? 'Watch again' : preview ? 'Watch trick' : 'Watch flight')
+      text('shortcut', preview ? 'Next trick →' : 'Watch the roller coaster →')
+      text('practice', preview ? 'Try trick' : 'Try it yourself')
     }
     function layout(value) {
       mode = value
       const menu = mode === 'menu' || mode === 'end'
       el('deck').hidden = el('chooser').hidden = !menu
       el('rail').hidden = el('prompt').hidden = menu
+      el('rate').hidden = mode !== 'watch' || handoff
+      el('rate').setAttribute('aria-pressed', 'false')
+      text('rate', '1×')
+      document.body.classList.toggle('choosing', menu)
+      el('lead-in').hidden = true
       document.body.classList.toggle('climbDrill', r.id === 'climb')
       el('beat-track').hidden = r.id !== 'climb'
       document.body.classList.toggle('demoEnd', mode === 'end')
       document.body.classList.add('lessonCue')
       knownTick = -1
       if (menu) home(mode === 'end')
-      else text('pilot', mode === 'watch' ? 'Replay' : 'You')
+      else text('pilot', mode === 'watch' ? 'Replay' : mode === 'solo' ? 'Practice' : 'You')
     }
     function reset(to = 'menu') {
       next = held = release = 0
+      handoff = to === 'solo'
+      text('resume', 'Resume')
       climbResult = ''
       wasPaused = false
       bindings()
-      layout(to)
+      layout(handoff ? 'watch' : to)
       document.activeElement?.blur()
     }
     function start(to) {
       tap('KeyR')
       reset(to)
+      if (mode === 'watch' && r.start) {
+        text('preparing', r.name)
+        el('lead-in').hidden = false
+        el('prompt').hidden = true
+        window.dispatchEvent(new CustomEvent('flight:review', { detail: r.start }))
+      }
+    }
+    el('shortcut').onclick = () => {
+      r = r.guide ? reviews[r.target % total] : reviews.find((item) => item.id === 'coaster')
+      document.title = 'Seagull · ' + r.name
+      el('unit').value = r.id
+      start('watch')
     }
     el('long').onclick = () => {
-      r = runs.find((item) => item.id === 'course')
+      r = runs.find((item) => item.id === (r.id === 'course' ? 'opening' : 'course'))
       el('unit').value = r.id
       document.title = 'Seagull · ' + r.name
       start('watch')
     }
     el('watch').onclick = () => start('watch')
-    el('practice').onclick = () => start('practice')
+    el('practice').onclick = () => start(r.guide ? 'solo' : 'practice')
+    el('rate').onclick = () => {
+      const slow = el('rate').getAttribute('aria-pressed') !== 'true'
+      el('rate').setAttribute('aria-pressed', String(slow))
+      text('rate', slow ? '½×' : '1×')
+      window.dispatchEvent(new CustomEvent('flight:pace', { detail: slow ? 0.5 : 1 }))
+      el('rate').blur()
+    }
     el('exit').onclick = () => start('menu')
     el('restart').addEventListener('click', () => reset())
     window.addEventListener(
@@ -516,13 +628,29 @@
       const t = e.detail
       if (mode === 'end') return
       if (mode === 'watch') {
+        // Practice starts on the first tick after the preceding trick. A
+        // normal pause clears the replay's keys and waits for a human. From
+        // here the tape sends no further inputs, even on another approach.
+        if (handoff && t === r.start) {
+          handoff = false
+          layout('solo')
+          tap('KeyP')
+          text('title', 'Your turn')
+          text('kicker', 'Practice   /   Trick ' + r.target + ' of ' + total)
+          text('resume', 'Fly this trick')
+          return
+        }
         if (t >= r.end) {
           // A winning flight already has its own scorecard, even when
           // several physics steps fit in the last display frame.
-          if (r.id === 'course') return
+          if (r.target === total) return
           tap('KeyP')
           const s = window.flightStatus()
           layout('end')
+          if (r.guide) {
+            text('headline', s.goal >= r.target ? r.reward : 'Flight ended early')
+            return
+          }
           if (r.id === 'climb') {
             text('headline', 'Fifty beats off the cliff.')
             text(
@@ -646,7 +774,7 @@
         )
       }
       if (t >= 3798 && t < 4390)
-        return cue('Glide over the hand.', 'The beak grabs the tallest fry automatically.')
+        return cue('Glide over the hand.', 'The beak can grab any of the jumbo fries.')
       const [at, mask] =
         r.tape.find(([time, mask], j, a) => time > 0 && mask && t < (a[j + 1]?.[0] ?? time) + 25) || []
       if (!at) return cue('Glide.')
@@ -666,6 +794,21 @@
         el('school').hidden = false
       }
       if (mode === 'end') return
+      // Finish a drill after a single success, including the last trick.
+      // Never present a practice attempt as a complete player flight.
+      if (mode === 'solo' && s.goal >= r.target && (s.phase === 'flying' || s.phase === 'won')) {
+        if (!s.paused && s.phase !== 'won') tap('KeyP')
+        layout('end')
+        text('headline', r.reward)
+        text('eyebrow', 'Practice complete   ·   Trick ' + r.target + '   ·   ' + clock(s.tick - r.start))
+        text('practice', 'Try again')
+        return
+      }
+      if (mode === 'solo' && s.phase === 'lost') {
+        text('kicker', 'Practice   /   ' + r.name)
+        text('result', 'Press R to return to the lesson and try again.')
+        el('album').hidden = true
+      }
       if (s.paused) {
         wasPaused = true
         return
@@ -676,6 +819,12 @@
       }
       if (mode === 'menu' || s.tick === knownTick) return
       knownTick = s.tick
+      const offset = mode === 'watch' || mode === 'solo' ? r.start || 0 : 0
+      if (s.tick < offset) {
+        text('elapsed', Math.floor((100 * s.tick) / offset) + '%')
+        return
+      }
+      el('lead-in').hidden = true
       const done = s.phase === 'lost' || s.phase === 'won' || s.phase === 'impact'
       el('rail').hidden = done
       const follow =
@@ -689,9 +838,9 @@
       document.body.classList.toggle('lessonCue', follow)
       if (r.id === 'climb') document.body.classList.toggle('climbDrill', follow)
       el('prompt').hidden = done || !follow
-      text('elapsed', clock(s.tick) + (mode === 'watch' ? ' / ' + clock(r.end) : ''))
+      text('elapsed', clock(s.tick - offset) + (mode === 'watch' ? ' / ' + clock(r.end - offset) : ''))
       caps.forEach((c, i) => c.classList.toggle('pressed', !!(s.mask & (1 << i))))
-      el('progress').style.width = Math.min(100, (100 * s.tick) / r.end) + '%'
+      el('progress').style.width = Math.min(100, (100 * (s.tick - offset)) / (r.end - offset)) + '%'
       if (!el('prompt').hidden) guide(s)
     }
     requestAnimationFrame(draw)

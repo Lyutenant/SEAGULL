@@ -3,12 +3,13 @@ import { V, Q, DT, clamp } from './common'
 import { Flight, Pose, headPose } from './flight'
 import { Key, Keys } from './input'
 import { Weather, nestY, ground } from './coast'
-import { course, snack, foodGates } from './course'
-import { Tricks, missDistance, speedboat } from './tricks'
+import { course, snack, foodGates, freeFlight, servings } from './course'
+import { Tricks, missDistance, progressNeeded } from './tricks'
 import { objects, location, solids, block, type Prop } from './props'
 
 export type Phase = 'nest' | 'flying' | 'impact' | 'lost' | 'won'
-export type Event = 'stroke' | 'recover' | 'goal' | 'grab' | 'miss' | 'brush' | 'crash' | 'win'
+export type Event =
+  'stroke' | 'recover' | 'goal' | 'grab' | 'miss' | 'brush' | 'crash' | 'win' | 'sneeze' | 'whistle'
 export type Signal = (ev: Event, n?: number) => void
 const a = new V(),
   b = new V(),
@@ -29,6 +30,20 @@ export function sweep(from: V, to: V, was: V, now: V, offset?: V) {
   d.addScaledVector(e, clamp(-d.dot(e) / (e.lengthSq() || 1)))
   offset?.copy(d)
   return d.length()
+}
+const stickBefore = new V(),
+  stickAfter = new V(),
+  miss = new V()
+export function snackDistance(id: number, from: V, to: V, was: V, now: V, offset?: V) {
+  let nearest = Infinity
+  for (const stick of servings[id]) {
+    const gap = sweep(from, to, stickBefore.addVectors(was, stick), stickAfter.addVectors(now, stick), miss)
+    if (gap < nearest) {
+      nearest = gap
+      offset?.copy(miss)
+    }
+  }
+  return nearest
 }
 // Slab cast against a box inflated by a probe radius. Also covers moving props.
 function box(start: V, end: V, w: number, h: number, l: number, r: number) {
@@ -135,7 +150,14 @@ export class Game {
     if (this.phase !== 'flying') return
     this.prev.blend(f, f, 1)
     const last = this.time
-    f.step(m, last)
+    const task = this.goal.kind
+    f.step(
+      m,
+      last,
+      task === 'rocket' || task === 'dive',
+      task === 'race' && this.tricks.racing,
+      task === 'rocket' && this.tricks.hot,
+    )
     this.tick++
     this.distance += f.p.distanceTo(this.prev.p)
     const rate = f.wings[0].rate,
@@ -156,17 +178,22 @@ export class Game {
         }
         return
       }
+      if (g.kind === 'dessert') {
+        const gliding = Math.abs(f.p.z + g.s) < 35 && f.wings.every((w) => w.stroke <= 0.08)
+        this.tricks.progress = gliding ? Math.min(progressNeeded(g), this.tricks.progress + DT) : 0
+      }
       // Use the same swept measurement as the grab for the near-miss
       // message. A wide seaward circuit is not another attempt.
       if (Math.abs(f.p.z + g.s) < 5) {
-        const distance = sweep(
+        const distance = snackDistance(
+          g.food,
           beak(this.prev, p),
           beak(f, q),
           snack(g.food, last, a),
           snack(g.food, this.time, b),
           hit,
         )
-        if (distance <= reach) {
+        if (distance <= reach && this.tricks.progress >= progressNeeded(g)) {
           this.closest = Infinity
           this.pending = this.tick
           return
@@ -188,14 +215,22 @@ export class Game {
               : this.across > 0
                 ? 'Too far right'
                 : 'Too far left'
-          this.tricks.failure = 'Missed by ' + missDistance(gap) + ' · ' + side
+          this.tricks.failure =
+            gap <= 0
+              ? 'Glide for one second before the hand'
+              : 'Missed by ' + missDistance(gap) + ' · ' + side
           this.missed = true
           this.signal('miss')
           return
         }
       }
     } else {
+      const stage = this.tricks.stage
       const outcome = this.tricks.step(this.index, this.prev, f, this.time, this.weather, this.probes)
+      if (stage === 0 && this.tricks.stage === 1) {
+        if (task === 'dive') this.signal('whistle')
+        if (task === 'sneeze') this.signal('sneeze')
+      }
       if (outcome === 'clear') {
         this.advance()
         return
@@ -207,14 +242,14 @@ export class Game {
       }
       if (this.tricks.drop.flying) return
     }
-    if (-f.p.z > g.s + 5 && !this.missed) {
+    if (!this.tricks.passage && !freeFlight(g) && -f.p.z > g.s + 5 && !this.missed) {
       this.missed = true
       this.signal('miss')
     }
   }
   private advance() {
     const old = this.goal
-    this.tricks.advance(old, this.bird, this.time)
+    this.tricks.advance(this.bird, this.time)
     this.index++
     this.missed = false
     if (this.index === course.length) {
@@ -299,16 +334,6 @@ export class Game {
         b.y -= y
       }
     }
-    if (this.goal?.kind === 'sprint' && f.p.y < 4) {
-      const r = this.tricks,
-        dir = r.racing || Math.sign(f.p.z + this.goal.s) || 1
-      const elapsed = r.racing ? last - r.raceTime : 0
-      speedboat(this.goal, dir, elapsed, a)
-      speedboat(this.goal, dir, r.racing ? this.time - r.raceTime : 0, b)
-      for (const [i, probe] of this.probes.entries()) {
-        if (box(probe.start, probe.end, 3.24, 2.3, 8.95, probe.r) && strike(i, 'Speedboat', 2)) return true
-      }
-    }
     for (const o of this.nearby) {
       const margin = o.k === 'beacon' ? 21 : o.k === 'pine' ? 7 : 3.8
       const along = o.k === 'boat' || o.k === 'ferry' ? 34 : margin
@@ -344,6 +369,7 @@ export class Game {
   }
   get lesson() {
     const [left, right] = this.bird.wings
+    if (this.goal?.kind === 'dive') return 'The jets need time to reverse. Start pulling up near 170 m.'
     if (this.bird.wingsHeldDown) return 'Both wings stayed down. Release between strokes.'
     if (this.cause.includes('Lunch owner'))
       return 'Cross the top of the carton. Keep your wing clear of the shoulder.'
@@ -356,7 +382,7 @@ export class Game {
         : 'Make a short left bank, then aim for the opening between the kites.'
     if (this.goal.kind === 'drone')
       return 'Level your wings before the near posts. Hold the glide until both wings clear the far end.'
-    if (this.goal.kind === 'food')
+    if (this.goal.food !== undefined)
       return 'Glide toward the top of the carton, then stroke to climb past the hand.'
     return 'One life. Back to the cliff.'
   }

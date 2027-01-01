@@ -6,6 +6,7 @@ import { Clock, stamp, V, rad } from './sim/common'
 import { Mix, levels } from './audio'
 import { View } from './view/view'
 import { navigation, heading } from './view/navigation'
+import { briefing, coach } from './view/coach'
 import { instruments } from './view/instruments'
 import { newWeather } from './sim/coast'
 import './style.css'
@@ -26,6 +27,8 @@ const clock = new Clock()
 await R.init()
 const view = new View()
 const game = new Game(query.has('seed') ? Number(query.get('seed')) >>> 0 : seed(), signal)
+let reviewStart = 0
+let replaySpeed = 1
 let paused = false,
   rebind = -1,
   note = '',
@@ -65,13 +68,14 @@ function sync() {
   }
 }
 function signal(name: Cue, n?: number) {
+  if (reviewStart) return
   audio.event(game, name)
   if (name === 'crash' || name === 'brush') view.scatter(game.bird.p, name === 'crash' ? 21 : 3)
   if (name === 'goal' || name === 'grab') hintUntil = 0
   if (name === 'grab' || name === 'goal' || name === 'miss' || name === 'brush') {
     note =
       name === 'grab'
-        ? 'Fry secured!'
+        ? game.goal.reward
         : name === 'miss'
           ? game.tricks.failure || 'Missed it · Circle back'
           : name === 'brush'
@@ -82,6 +86,8 @@ function signal(name: Cue, n?: number) {
   }
 }
 function reset(next = game.weather.seed) {
+  reviewStart = 0
+  replaySpeed = 1
   audio.stop()
   view.reset()
   game.reset(next)
@@ -98,6 +104,10 @@ function reset(next = game.weather.seed) {
   hintUntil = 0
 }
 function bindings() {
+  el('guide-task').textContent = game.goal.name
+  el('launch-help').hidden = game.phase !== 'nest'
+  el('sheet').querySelector('.card')!.scrollTop = 0
+  el('briefing').textContent = briefing(game.goal.kind, game.keys.codes.map(label))
   const list = el('bindings')
   list.replaceChildren()
   const chord = (a: number, b: number) => [a, b].map((i) => label(game.keys.codes[i])).join(' + ')
@@ -239,11 +249,12 @@ function control(mask: number) {
   if (mask & Key.D) return '1|Yaw right · release to centre'
   return ''
 }
-function hint() {
+function hint(tips: string) {
   const { index, missed, time, goal, tricks } = game
   if (game.phase === 'nest') return '6|Tap to take flight'
   if (game.phase !== 'flying') return ''
   const { mask } = game.keys
+  if (goal.kind === 'rocket' || goal.kind === 'dive' || tricks.racing) return tips
   const [left, right] = game.bird.wings
   const roll = rightWing.set(1, 0, 0).applyQuaternion(game.bird.q).y
   if (Math.max(left.buffet, right.buffet) > 0.15) {
@@ -274,9 +285,10 @@ function hint() {
     hintUntil = time + 0.82
   }
   if (game.fries === 1 && game.tick - game.firstFry < 510) return '6|Tap twice a second to climb away'
-  if (game.fries === 2) return '6|Stroke to clear the flags'
+  if (game.fries === 2) return '6|Stroke to gain 7 m and clear the deck'
   if (missed && view.behind && Math.abs(roll) < 0.17)
     return (heading(game).side < 0 ? '0+3' : '1+2') + '|Turn around for another pass'
+  if (tips) return tips
   if (time < hintUntil && index < 6) return controlHint
   if (goal.kind === 'kite' && !tricks.banked && time < 6) return '0+3|Bank left for ¼ second, then release'
   if (index === 0 && tricks.banked && view.dist < 22 && !missed && view.marker.x > -0.12)
@@ -285,12 +297,8 @@ function hint() {
   if (index === 2 && view.dist > 50) return '2/3|Tap the opposite wing to level out'
   if (goal.kind === 'cat' && !tricks.drop.flying && view.dist > 38) return '|Fly over the centre of the towel'
   if (goal.kind === 'drone' && !view.behind && view.dist > 14) return '|Stay inside until the far end'
-  if (goal.kind === 'quiet' && view.dist < 40) return '|Wings open · no strokes'
-  if (goal.kind === 'photo' && view.dist < 39) return '|Level out and glide'
-  if (goal.kind === 'sprint' && view.dist < 60) return '6|Stroke to beat the boat'
-  if (goal.kind === 'lift' && view.dist < 75) return '|Find the rising air near the wall'
   if (game.goal?.food !== undefined && !view.behind && view.dist < 89 && view.dist > 15)
-    return game.bird.speed > 13.5
+    return goal.kind !== 'dessert' && game.bird.speed > 13.5
       ? '2+3|Tap to flare and slow down'
       : '|Glide over the hand · aim with your beak'
 
@@ -311,14 +319,17 @@ function hud(dt: number) {
       (g ? '<span>Trick ' + (game.index + 1) + ' / ' + course.length + '</span>' : '')
     el('task').textContent = phase === 'impact' || phase === 'lost' ? game.cause : (g?.name ?? 'Escaped')
   }
-  const text = hint()
+  const [detail, keys] = coach(game)
+  const text = hint(keys)
   if (text !== previousHint || (!text && !el('hint').hidden)) {
-    previousHint = text
     const box = el('hint')
+    const [ids, copy] = text.split('|')
+    const reuse = text && previousHint && previousHint.split('|')[0] === ids
+    previousHint = text
     box.hidden = !text
-    box.replaceChildren()
-    if (text) {
-      const [ids, copy] = text.split('|')
+    if (!reuse) box.replaceChildren()
+    if (reuse) box.lastElementChild!.textContent = copy
+    else if (text) {
       ids
         .split(/[+/]/)
         .filter(Boolean)
@@ -333,7 +344,11 @@ function hud(dt: number) {
       box.append(span)
     }
   }
-  navigation(game, view)
+  el('hint').classList.toggle(
+    'urgent',
+    game.tricks.hot || (g?.kind === 'dive' && game.tricks.plunged && f.p.y < 180),
+  )
+  navigation(game, view, detail)
   const message = phase === 'flying' && game.time < until ? note : ''
   if (el('note').textContent !== message) el('note').textContent = message
   fps = dt > 0 ? fps * 0.92 + 0.08 / dt : fps
@@ -386,10 +401,26 @@ function step() {
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (paused || !el('sheet').hidden) return
+  // Only the separate read-only lesson player uses this fast lead-in. It
+  // must replay every keyboard event, contact and score from the nest.
+  if (reviewStart) {
+    const until = performance.now() + 26
+    while (game.tick < reviewStart && !paused) {
+      const tick = game.tick
+      step()
+      if (game.tick === tick || game.phase !== 'flying') {
+        reviewStart = 0
+        break
+      }
+      if (game.tick % 120 === 0 && performance.now() > until) return
+    }
+    if (paused) return
+    reviewStart = last = 0
+  }
   const dt = last ? Math.max(0, (now - last) / 1000) : 0
   last = now
   idleTime += Math.min(dt, 0.05)
-  const alpha = clock.advance(dt, step)
+  const alpha = clock.advance(dt * replaySpeed, step)
   if (paused) return
   view.draw(game, alpha, Math.min(0.1, dt), idleTime)
   hud(dt)
@@ -430,6 +461,17 @@ function start() {
     bindings()
     sync()
   }
+  if (import.meta.env.MODE === 'standalone' && inspect && document.getElementById('practice-data')) {
+    // Half speed changes the display clock only. Inputs still arrive on
+    // their original 120 Hz ticks and the same physics steps run in order.
+    window.addEventListener('flight:pace', (event) => {
+      replaySpeed = (event as CustomEvent<number>).detail === 0.5 ? 0.5 : 1
+    })
+    window.addEventListener('flight:review', (event) => {
+      const tick = (event as CustomEvent<number>).detail
+      if (game.phase === 'nest' && Number.isSafeInteger(tick) && tick > 0) reviewStart = tick
+    })
+  }
   if (inspect)
     Object.defineProperty(window, 'flightStatus', {
       value: () => ({
@@ -442,7 +484,8 @@ function start() {
         task: game.goal?.kind,
         missed: game.missed,
         progress: game.tricks.progress,
-        cargo: game.tricks.cargo,
+        racing: game.tricks.racing,
+        jet: game.bird.jet.toArray(),
         drop: game.tricks.drop.flying,
         fries: game.fries,
         cause: game.cause,

@@ -1,3 +1,4 @@
+import { boost as goldBoost } from './stunts'
 import R from '@dimforge/rapier3d-compat'
 import { V, Q, approach, clamp, ease, lerp, DT, rad } from './common'
 import { Key } from './input'
@@ -245,6 +246,14 @@ export class Flight extends Pose {
   panels = Array.from({ length: 8 }, () => new Surface())
   fatigue = 0
   work = 0
+  // The experimental pack entrains air around the bird. Its exhaust gives
+  // the body the same acceleration as the change in slipstream velocity.
+  // All panels still see the full differential weather and joint velocity.
+  readonly jet = new V()
+  venting = false
+  gold = 0
+  burst = 0
+  private previousJet = new V()
   speed = 0
   slip = 0
   private chestFlow = 0
@@ -300,7 +309,7 @@ export class Flight extends Pose {
   }
   private local(s: Surface, t: number) {
     worldPos.copy(s.center).applyQuaternion(this.q).add(this.p)
-    this.field.sample(worldPos, t, wind)
+    this.field.sample(worldPos, t, wind).add(this.jet)
     air
       .subVectors(this.v, wind)
       .applyQuaternion(inv)
@@ -334,10 +343,33 @@ export class Flight extends Pose {
     this.power.wind += s.force.dot(wind.applyQuaternion(inv))
     this.power.losses += q * (cd + extraDrag) * air.length()
   }
-  step(mask: number, t: number) {
+  step(mask: number, t: number, pack = false, golden = false, hot = false) {
+    this.previousJet.copy(this.jet)
+    const trim = Number(Boolean(mask & Key.W)) - Number(Boolean(mask & Key.S))
+    // Twin reversible jets. Both need time to spool and to brake.
+    this.venting = hot && !(mask & Key.W)
+    const vertical = hot ? 0 : trim > 0 ? 36 * (1 - ease(1100, 1200, this.p.y)) : trim < 0 ? -46 : 0
+    this.jet.y = approach(this.jet.y, pack ? vertical : golden ? -this.jet.z * 0.08 : 0, DT * 10)
+    // Three deep strokes store enough energy for a glide.
+    // Repeated strokes against an open valve spill the stored boost.
+    const strokeRate = Math.max(0, this.wings[0].rate)
+    if (!golden) {
+      this.gold = this.burst = 0
+    } else if (this.burst > 0) {
+      this.burst = Math.max(0, this.burst - DT * (1 + strokeRate * 0.6))
+    } else {
+      this.gold = this.wingsHeldDown ? Math.max(0, this.gold - 2 * DT) : this.gold + DT * strokeRate
+      if (this.gold >= goldBoost.strokes) {
+        this.burst = goldBoost.seconds
+        this.gold = 0
+      }
+    }
+    const boost = this.burst > 0 ? 9 : this.gold * 1.6
+    this.jet.z = approach(this.jet.z, -boost, DT * 9)
+
     const { rigid, world } = this
     inv.copy(this.q).invert()
-    this.field.sample(this.p, t, wind)
+    this.field.sample(this.p, t, wind).add(this.jet)
     air.subVectors(this.v, wind).applyQuaternion(inv)
     this.flow.copy(air).negate()
     this.chestFlow = -air.z
@@ -365,8 +397,10 @@ export class Flight extends Pose {
     this.moment.y += tune.keelArm * side
     this.moment.z -= tune.keelHeight * side
     this.moment.x -= 0.067 * belly
-    const adjust = Number(Boolean(mask & Key.W)) - Number(Boolean(mask & Key.S))
-    this.balance = clamp(this.balance + adjust * DT * tune.balanceRate, -tune.balanceMax, tune.balanceMax)
+    // The harness limits tail travel without snapping the rig on pickup.
+    const stop = pack ? 1.5 : tune.balanceMax
+    const demandTrim = clamp(this.balance + trim * DT * tune.balanceRate, -stop, stop)
+    this.balance = approach(this.balance, demandTrim, DT * tune.balanceRate)
     shift.copy(this.cg)
     const aft = this.balance / tune.balanceMax
     this.cg.set(0, 0.054 * aft, 0.063 * aft).multiplyScalar(tune.rumpMassFraction)
@@ -465,7 +499,13 @@ export class Flight extends Pose {
     )
     rigid.resetForces(false)
     rigid.resetTorques(false)
-    rigid.addForce(this.force.applyQuaternion(this.q), true)
+    this.force.applyQuaternion(this.q)
+    if (!this.previousJet.equals(this.jet)) {
+      const thrust = this.previousJet.subVectors(this.jet, this.previousJet).multiplyScalar(tune.mass / DT)
+      this.force.add(thrust)
+      power.wind += thrust.dot(this.v)
+    }
+    rigid.addForce(this.force, true)
     rigid.addTorque(this.moment.applyQuaternion(this.q), true)
     world.step()
     this.read()

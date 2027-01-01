@@ -1,6 +1,19 @@
 import { V, clamp, ease } from '../sim/common'
-import { target, type Gate } from '../sim/course'
-import { progressNeeded, raceLength, boatSpeed } from '../sim/tricks'
+import { freeFlight, target, servings, type Gate } from '../sim/course'
+import { progressNeeded } from '../sim/tricks'
+import {
+  captainAt,
+  flockX,
+  slalomX,
+  toastWaves,
+  pinsAt,
+  ride,
+  pierPhase,
+  boost,
+  tankDelay,
+} from '../sim/stunts'
+import { coach } from './coach'
+export { raceLead } from './coach'
 import { beak, reach, type Game } from '../sim/game'
 import type { View } from './view'
 
@@ -15,50 +28,48 @@ const show = (id: string, value: string) => {
   const node = el(id)
   if (node.textContent !== value) node.textContent = value
 }
-const copy = {
-  kite: 'Make a left bank, then fly through the frame.',
-  pop: 'Tag a balloon with your wings.',
-  gap: 'Fly through the opening.',
-  cat: 'Line up over the towel. The gull drops automatically.',
-  drone: 'Fly through the whole tunnel to snag the drone.',
-  photo: 'Level your wings and glide for the camera.',
-  quiet: 'Glide the last 16 m without a stroke.',
-  skim: 'Stay low inside the lane for the last 16 m.',
-  lift: 'Collect rising air along the wall.',
-  flock: 'Stay in formation for the last 16 m.',
-  sprint: 'Beat the boat over the final 40 m.',
-  bell: 'Brush the striped bell pull.',
-  duck: 'Catch the ribbon under the duck.',
-  fish: 'Fly through the school of silver fish.',
-  socks: 'Clip a sock on the washing line.',
-  deliver: 'Fly over the basket. Your cargo drops automatically.',
-  food: 'Skim the tallest fry with your beak.',
+// Guidance for a stretch points along it. It never supplies a scoring position.
+export function guidePoint(game: Game, out: V) {
+  const g = game.goal
+  const p = game.bird.p
+  target(g, game.time, out)
+  if (g.start === undefined || g.kind === 'volley') return out
+  const s = -p.z,
+    r = game.tricks
+  if (r.returnTo !== undefined || (game.missed && (s > g.s || game.bird.v.z > 0))) {
+    out.z = -(r.returnTo ?? g.start)
+    if (g.kind === 'flock') out.x = flockX(g.start)
+    if (g.kind === 'slalom') out.x = slalomX(g.start)
+    return out
+  }
+  const next = clamp(s + 54, g.start, g.s)
+  out.z = -next
+  if (g.kind === 'race') out.z = r.racing ? -g.s : -g.start
+  if (g.kind === 'slalom') out.x = slalomX(Math.min(2580, next))
+  if (g.kind === 'flock') out.x += flockX(next) - g.x
+  if (g.kind === 'hat') out.z = -captainAt(r.boatAt < 0 ? 0 : game.time - r.boatAt, r.boatStart)
+  if (g.kind === 'bowl') out.z = -pinsAt
+  if (g.kind === 'toast') {
+    const wave = toastWaves[r.progress]
+    out.x = wave.x
+    if (wave.kind === 'under') out.y = 13
+    out.z = -wave.s
+  }
+  if (g.kind === 'coaster') out.y = r.overPier ? ride.low : ride.crest + 2
+  return out
 }
 export function heading(game: Game) {
   const g = game.goal
   const start = g.food === undefined ? game.bird.p : beak(game.bird, origin)
-  return courseLine(g, start, game.bird.v, target(g, game.time, centre))
+  return courseLine(g, start, game.bird.v, guidePoint(game, centre))
 }
-
-// Both the chase view and the boat camera read the same physics tick.
-export function raceLead(g: Game) {
-  const lead = raceLength - Math.abs(g.bird.p.z + g.goal.s) - (g.time - g.tricks.raceTime) * boatSpeed
-  return (lead >= 0 ? 'Ahead by ' : 'Behind by ') + Math.abs(lead).toFixed(1) + ' m'
-}
-
-export function instruction(g: Game) {
-  const m = g.goal
-  if (!m) return ''
-  if (g.pending) return 'Clear the hand!'
-  if (g.missed && !g.tricks.drop.flying && !heading(g).forward)
+export function instruction(g: Game, prompt = coach(g)[0]) {
+  if (!g.goal) return ''
+  if (g.tricks.returnTo !== undefined) return prompt
+  if (g.missed && !g.pending && !g.tricks.drop.flying && !heading(g).forward)
     return 'Missed it. Circle back for another pass.'
-  if (g.tricks.drop.flying) return m.kind === 'cat' ? 'Bombs away!' : 'Delivery on the way!'
-  if (m.kind === 'kite' && g.tricks.banked) return 'Left bank done. Aim between the kites.'
-  if (m.kind === 'drone' && g.tricks.passage) return 'Keep going. Clear the far end!'
-  if (m.kind === 'sprint' && g.tricks.racing) return raceLead(g)
-  return copy[m.kind]
+  return prompt
 }
-
 // Intersect the current ground track with the actual plane of the task.
 // This shows a line, not a trajectory prediction. Gravity, wind and the next
 // stroke can move the dot. No heading or attitude correction is applied.
@@ -73,8 +84,19 @@ export function courseLine(g: Gate, p: V, v: V, at: V) {
   // The hand has a circular beak tolerance. Other marks have their own
   // rectangular width and height. A colour change only describes alignment.
   const food = g.food !== undefined
-  const outside = Math.hypot(xError, yError) > reach
-  const horizontal = food ? outside && Math.abs(xError) >= Math.abs(yError) : Math.abs(xError) > g.w
+  let outside = Math.hypot(xError, yError) > reach
+  if (g.food === 0 && outside) {
+    // The static projection aims at the middle of the carton. Test the
+    // exact same offset samples as the swept beak collision.
+    for (const stick of servings[0]) {
+      if (Math.hypot(xError + stick.x + 0.66, yError + stick.y - 0.39) <= reach) {
+        outside = false
+        break
+      }
+    }
+  }
+  const lane = g.kind === 'slalom' || g.kind === 'bowl' || g.kind === 'toast' ? 7 : g.w
+  const horizontal = food ? outside && Math.abs(xError) >= Math.abs(yError) : Math.abs(xError) > lane
   const side = forward && !horizontal ? 0 : sign
   const vertical = food ? outside && Math.abs(yError) > Math.abs(xError) : Math.abs(yError) > g.h
   const height = vertical ? Math.sign(yError) : 0
@@ -86,7 +108,7 @@ function frame(view: View, g: Gate, at: V) {
   const w = innerWidth / 2,
     h = innerHeight / 2
   const depth = Math.abs(view.pose.p.z - at.z)
-  if (g.food !== undefined || depth < 4) return ''
+  if (g.food !== undefined || g.start !== undefined || depth < 4) return ''
   let path = ''
   for (let i = 0; i < 4; i++) {
     const a = corners[i].set(at.x + (i === 0 || i === 3 ? -g.w : g.w), at.y + (i < 2 ? g.h : -g.h), at.z)
@@ -118,7 +140,7 @@ function frame(view: View, g: Gate, at: V) {
   return path
 }
 
-export function navigation(game: Game, view: View) {
+export function navigation(game: Game, view: View, detail: string) {
   const { goal: g, phase, bird: f, tricks } = game
   const mark = el('mark'),
     sight = el('sight')
@@ -126,13 +148,48 @@ export function navigation(game: Game, view: View) {
   const active = g && (flying || phase === 'nest')
   const meter = el('meter')
   const need = active && progressNeeded(g)
-  meter.hidden = !need
-  if (need) el('fill').style.width = 100 * clamp(tricks.progress / need) + '%'
-  show('detail', active ? instruction(game) : '')
-  mark.hidden = sight.hidden = !active || tricks.drop.flying || !!game.pending
+  const coaster = active && g.kind === 'coaster'
+  el('ride').hidden = !coaster
+  if (coaster) {
+    const w = clamp((-f.p.z - g.start!) / (g.s - g.start!))
+    el('ride').dataset.phase = pierPhase(f.p.y, tricks.overPier)
+    el('car').setAttribute(
+      'transform',
+      'translate(' + (14 + w * 302) + ' ' + clamp(77 - f.p.y * 2.05, 12, 75) + ')',
+    )
+  }
+  const boostBar = el('boost')
+  boostBar.hidden = !active || !tricks.racing
+  if (!boostBar.hidden) {
+    const glide = f.burst > 0
+    boostBar.classList.toggle('glide', glide)
+    el('boost-fill').style.width = 100 * clamp(glide ? f.burst / boost.seconds : f.gold / boost.strokes) + '%'
+    show('boost-mode', glide ? 'Glide' : 'Flap')
+  }
+  meter.hidden = !need || !!coaster
+  if (need) {
+    const fraction = tricks.hot ? tricks.vent / tankDelay : tricks.progress / need
+    el('fill').style.width = 100 * clamp(fraction) + '%'
+  }
+  show('detail', active ? instruction(game, detail) : '')
+  mark.hidden = sight.hidden =
+    !active || freeFlight(g) || tricks.racing || tricks.drop.flying || !!game.pending
   if (mark.hidden) return
   const { marker, dist, behind } = view
   const { side, height, t, forward } = heading(game)
+  if (
+    g.start !== undefined &&
+    -f.p.z >= g.start &&
+    -f.p.z <= g.s &&
+    g.kind !== 'race' &&
+    g.kind !== 'volley' &&
+    (tricks.inZone || g.kind === 'order') &&
+    tricks.returnTo === undefined &&
+    game.bird.v.z < 0
+  ) {
+    mark.hidden = sight.hidden = true
+    return
+  }
   const near = (dist < 10 && g.food === undefined) || dist < 1.4
   if ((near && !behind && (!game.missed || forward)) || tricks.passage) {
     mark.hidden = sight.hidden = true

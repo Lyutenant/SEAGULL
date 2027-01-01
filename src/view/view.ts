@@ -3,11 +3,13 @@ import { clamp, V, ease, random, DT } from '../sim/common'
 import { ground } from '../sim/coast'
 import { Game } from '../sim/game'
 import { Pose } from '../sim/flight'
-import { course, target } from '../sim/course'
+import { guidePoint } from './navigation'
 import { ChaseCamera } from './camera'
 import { Cameo } from './cameo'
 import { Sea } from './sea'
 import { Scenery } from './world'
+import { costume } from './stunts'
+import { equipment } from './arena'
 import { Gull } from './gull'
 import { Shapes } from './shape'
 
@@ -144,7 +146,7 @@ export class View {
     this.rig.follow(g, pose, dt)
     const p = pose.p
     this.sun.target.position.copy(p)
-    const dusk = ease(12200, 16200, -p.z)
+    const dusk = ease(5200, 7180, -p.z)
     this.sun.position.copy(p).add(point.set(-44 + 16 * dusk, 63 - 30 * dusk, -38))
     this.sun.color.setRGB(1, 0.86 - 0.24 * dusk, 0.623 - 0.228 * dusk)
     this.scene.fog!.color.setRGB(0.68 + 0.17 * dusk, 0.81 - 0.21 * dusk, 0.87 - 0.48 * dusk)
@@ -154,10 +156,13 @@ export class View {
       idle,
       impact,
       g.fries > 0 && g.tick - (g.fries === 1 ? g.firstFry : g.secondFry) < 650,
+      g.goal?.kind === 'race' || g.goal?.kind === 'bow',
     )
     this.sea.draw(cam, time, g.weather)
     this.scenery.draw(p, time, g)
     fx.clear()
+    costume(fx, pose, time, g)
+    equipment(fx, pose, time, g)
     if (impact) this.debris(g, (g.impactTicks + alpha) * DT)
     if (this.feathers.length) this.feathers = this.feathers.filter((f) => f.age < 2.7)
     for (const feather of this.feathers) {
@@ -195,7 +200,7 @@ export class View {
       }
     }
     fx.flush()
-    const at = target(g.goal ?? course.at(-1)!, g.time, this.marker)
+    const at = g.goal ? guidePoint(g, this.marker) : this.marker.copy(p)
     this.dist = at.distanceTo(p)
     this.behind = point.subVectors(at, cam.position).dot(this.rig.trail) < 0
     at.project(cam)

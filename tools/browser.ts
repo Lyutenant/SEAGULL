@@ -7,7 +7,8 @@ import { preview, base } from './serve.mjs'
 import type { AddressInfo } from 'node:net'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
-import { course } from '../src/sim/course'
+import { course, type Trick } from '../src/sim/course'
+import { Key } from '../src/sim/input'
 import { attach } from './playback'
 import { smoke } from './smoke'
 import { handling } from './handling'
@@ -146,7 +147,7 @@ try {
   await page.goto(replay ? url.replace('seed=73', 'seed=' + tape.summary.seed) : url)
   assert.equal((await fetch(root + base + 'sound/Stroke.mp3')).status, 404)
   await page.waitForFunction(
-    () => typeof window.flightStatus === 'function' && window.flightStatus().ready === 18,
+    () => typeof window.flightStatus === 'function' && window.flightStatus().ready === 24,
     undefined,
     { polling: 100, timeout: 16000 },
   )
@@ -173,10 +174,10 @@ try {
   if (mode === 'handling') await handling(page, shot)
   else if (live) {
     if (landing) {
-      // Run all the inputs to the lighthouse first. Only time the last leg.
+      // Run all the inputs through the transformation, then time the race and getaway.
       await page.mouse.click(10, 10)
-      const lighthouse = course.findIndex((g) => g.s === 14100)
-      const from = tape.summary.splits[lighthouse]
+      const crown = course.findIndex((g) => g.kind === 'crown')
+      const from = tape.summary.splits[crown]
       const state = await page.evaluate(async (tick: number) => {
         await window.advanceFlight(tick)
         const s = window.flightStatus()
@@ -184,9 +185,9 @@ try {
         return s
       }, from)
       assert.equal(state.tick, from)
-      assert.equal(state.goal, lighthouse + 1)
+      assert.equal(state.goal, crown + 1)
       assert.equal(state.fries, 1)
-      console.log('Timing from the beacon', state.tick, state.distance)
+      console.log('Timing from the crown', state.tick, state.distance)
     }
     const report =
       prefix +
@@ -208,7 +209,13 @@ try {
     const first = passes[0]?.at
     const second = passes[2]?.at
     const last = passes.find((p: { food: number }) => p.food === 1)?.at
-    const cleared = (s: number) => splits[course.findIndex((g) => g.s === s)]
+    const cleared = (kind: Trick) => splits[course.findIndex((g) => g.kind === kind)]
+    const afterKey = (kind: Trick, mask: number, press: boolean) =>
+      tape.changes.find(
+        ([t, m]: [number, number]) => t > cleared(kind) + 120 && Boolean(m & mask) === press,
+      )?.[0] ?? NaN
+    const vent = afterKey('charge', Key.W, false),
+      lid = afterKey('rocket', Key.Space, true)
     const framesAt: [number, string][] = [
       [12, 'launch'],
       [36, 'fold'],
@@ -219,11 +226,11 @@ try {
       [mode === 'loop-cat' ? 7440 : NaN, 'seaward'],
       [mode === 'loop-drone' ? 10200 : NaN, 'pursuit'],
       [mode === 'loop-drone' ? 13100 : NaN, 'retry-net'],
-      [cleared(153) - 250, 'party'],
-      [cleared(153) + 32, 'confetti'],
-      [cleared(316) - 230, 'towel'],
-      [cleared(316) - 60, 'dropping'],
-      [cleared(316) + 45, 'cat'],
+      [cleared('pop') - 250, 'party'],
+      [cleared('pop') + 32, 'confetti'],
+      [cleared('cat') - 230, 'towel'],
+      [cleared('cat') - 60, 'dropping'],
+      [cleared('cat') + 45, 'cat'],
       [splits[2] - 170, 'towers'],
       [first - 600, 'crowd'],
       [first - 310, 'approach'],
@@ -237,42 +244,62 @@ try {
       [second - 95, 'return'],
       [second - 16, 'almost'],
       [second + 90, 'gotit'],
-      [cleared(555) - 740, 'drone'],
-      [cleared(555) - 220, 'tunnel'],
-      [cleared(555) + 52, 'trapped'],
-      [cleared(681) - 281, 'wedding'],
-      [cleared(681) + 34, 'photo'],
-      [cleared(805) - 325, 'duck'],
-      [cleared(805) + 58, 'cargo'],
-      [cleared(929) - 56, 'delivery'],
-      [cleared(1050) - 185, 'dolphins'],
-      [cleared(1170) - 241, 'bell'],
-      [cleared(1410) - 460, 'pier'],
-      [cleared(1534) - 145, 'flock'],
-      [cleared(1660) - 195, 'quiet'],
-      [cleared(1785) - 328, 'sprint'],
-      [cleared(1915) - 320, 'fish'],
-      [cleared(2050) + 36, 'seals'],
-      [cleared(2480) - 465, 'marina'],
-      [cleared(3060) - 212, 'socks'],
-      [cleared(4320) - 350, 'outskirts'],
-      [cleared(4580) - 435, 'hotels'],
-      [cleared(5320) - 220, 'penthouse'],
-      [cleared(6420) - 1205, 'bridge'],
-      [cleared(6420) - 211, 'span'],
-      [cleared(7880) + 500, 'cliff'],
-      [cleared(9760) - 911, 'arch'],
-      [cleared(10730) + 500, 'valley'],
-      [cleared(11075) - 236, 'camp'],
-      [cleared(12070) - 200, 'camp2'],
-      [cleared(11570) - 120, 'river'],
-      [cleared(13310) - 460, 'crossing'],
-      [cleared(14100) - 1800, 'light'],
-      [cleared(14100) - 336, 'beacon'],
-      [cleared(16410) - 1650, 'dinner'],
-      [cleared(16410) - 300, 'terrace'],
-      [cleared(16505) - 410, 'menu'],
-      [cleared(16585) - 550, 'entrance'],
+      [cleared('drone') - 740, 'drone'],
+      [cleared('drone') - 220, 'tunnel'],
+      [cleared('drone') + 52, 'trapped'],
+      [cleared('photo') - 281, 'wedding'],
+      [cleared('photo') + 34, 'photo'],
+      [cleared('skim') - 220, 'dolphins'],
+      [cleared('bell') - 232, 'bell'],
+      [cleared('bell') + 430, 'coaster-climb'],
+      [cleared('coaster') - 1960, 'pier'],
+      [cleared('coaster') - 600, 'coaster-dip'],
+      [cleared('coaster') + 56, 'over-pier'],
+      [cleared('quiet') - 340, 'quiet'],
+      [cleared('slalom') - 590, 'marina'],
+      [cleared('flock') - 330, 'flock'],
+      [cleared('lift') - 440, 'hotels'],
+      [cleared('bridge') - 1240, 'bridge'],
+      [cleared('parade') - 630, 'ducks'],
+      [cleared('charge') - 520, 'charge'],
+      [cleared('rocket') - 2160, 'boost'],
+      [cleared('rocket') + 360, 'apex'],
+      [cleared('dive') - 1640, 'dive'],
+      [cleared('dive') - 535, 'pullout'],
+      [cleared('crown') - 230, 'arena'],
+      [cleared('race') - 3630, 'start'],
+      [cleared('race') - 2490, 'race'],
+      [cleared('race') - 240, 'finish'],
+      [cleared('veil') - 510, 'veil'],
+      [cleared('volley') - 254, 'volley'],
+      [cleared('sneeze') - 360, 'sneeze'],
+      [cleared('hat') - 380, 'hat'],
+      [cleared('ski') - 260, 'ski'],
+      [cleared('toast') - 204, 'toast'],
+      [cleared('lift') - 930, 'lift'],
+      [cleared('egg') - 330, 'egg'],
+      [cleared('speed') - 245, 'speed'],
+      [cleared('pelican') - 390, 'pelican'],
+      [cleared('bowl') - 197, 'bowl'],
+      [cleared('owl') - 260, 'owl'],
+      [cleared('pig') - 390, 'pig'],
+      [cleared('judges') - 244, 'judges'],
+      [cleared('bow') - 230, 'bow'],
+      [cleared('order') - 260, 'order'],
+      [cleared('volley') + 95, 'serve'],
+      [cleared('hat') + 75, 'captain'],
+      [cleared('toast') - 1760, 'toast-one'],
+      [cleared('toast') - 890, 'toast-two'],
+      [cleared('bowl') + 66, 'strike'],
+      [vent + 9, 'tank'],
+      [vent + 80, 'ejected'],
+      [lid - 57, 'kettle'],
+      [lid + 39, 'whistle'],
+      [cleared('judges') + 52, 'tens'],
+      [cleared('order') - 58, 'nod'],
+      [cleared('slalom') - 2940, 'buoys'],
+      [cleared('race') - 2740, 'boosting'],
+      [last - 660, 'entrance'],
       [last - 134, 'diner'],
       [last - 52, 'dessert'],
       [last - 14, 'catch'],
@@ -305,10 +332,12 @@ try {
         assert.ok(await page.locator('#mark #ring').isVisible())
       }
       if (name === 'seaward') assert.ok(!(await page.locator('#cameo').isVisible()))
-      if (name === 'sprint' && s.goal === 15 && (await page.locator('#cameo').isVisible())) {
-        const lead = await page.locator('#detail').textContent()
-        assert.match(lead ?? '', /^(Ahead|Behind) by [\d.]+ m$/)
-        assert.equal(await page.locator('#cameo span').textContent(), lead)
+      if (name === 'race' && s.goal === course.findIndex((m) => m.kind === 'race')) {
+        assert.ok(await page.locator('#cameo').isVisible())
+        const lead = (await page.locator('#cameo span').textContent()) ?? ''
+        assert.match(lead, /^(Ahead|Behind) by/)
+        assert.ok((await page.locator('#detail').textContent())?.startsWith(lead))
+        assert.ok(s.counts.honk > 0 && s.counts.booster > 0)
       }
       if (name === 'retry-net') {
         assert.equal(s.missed, true)
@@ -361,6 +390,9 @@ try {
     assert.equal(s.tick, Math.round(tape.summary.time * 120))
     assert.ok(Math.abs(s.distance - tape.summary.distance) < 0.001)
     assert.equal(s.counts.snatch ?? 0, s.fries)
+    if (s.phase === 'won') {
+      for (const cue of ['sneeze', 'oink', 'kettle', 'strike']) assert.equal(s.counts[cue], 1, cue)
+    }
     if (s.phase === 'impact') {
       const cue = s.cause.endsWith('Water') ? 'splash' : s.cause.endsWith('Umbrella') ? 'bounce' : 'sand'
       assert.ok(s.counts[cue] >= 1)
@@ -402,7 +434,7 @@ try {
     console.log(s)
     assert.equal(s.phase, 'flying')
     assert.equal(s.audio, 'running')
-    assert.equal(s.ready, 18)
+    assert.equal(s.ready, 24)
     assert.ok(s.counts.stroke >= 1 && s.counts.recover >= 1)
     if (mode === 'smoke') {
       await smoke(page, shot)

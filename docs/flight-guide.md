@@ -12,14 +12,15 @@ npm run standalone
 npm run demo
 ```
 
-Double-click **Seagull.html** in Finder. Use a physical keyboard and a WebGL 2 browser with hardware acceleration. This single file includes the entire game, physics, 18 sound clips and license notices. You can move or rename it. Once built, both files work offline.
+Double-click **Seagull.html** in Finder. Use a physical keyboard and a WebGL 2 browser with hardware acceleration. This single file includes the entire game, physics, 24 sound clips and license notices. You can move or rename it. Once built, both files work offline.
 
-Double-click **Seagull Demo.html** for the same game with a lesson menu and illuminated keys. It always starts in a light breeze on seed 73. Click **Watch flight** for a short demonstration or **Watch the whole coast** to see every trick at normal speed. **Try it yourself** returns to the same nest and wind with all controls in your hands. **R** returns to the lesson menu. Pause with **H**. The main game has its own randomly chosen weather.
+Double-click **Seagull Demo.html** for the same game with a lesson menu and illuminated keys. It always starts in a light breeze on seed 73. Click **Watch flight** to fly the entire route at normal speed, or **Watch the opening lesson** for the first six tricks. **Try it yourself** returns to the same nest and wind with all controls in your hands. **R** returns to the lesson menu. Pause with **H**. The main game has its own randomly chosen weather.
 
 | Demo | Flight |
 | --- | --- |
+| The whole coast | 9 min 52 s. One uninterrupted flight through all 38 tricks. |
+| Watch or try a trick | Choose a numbered trick and click **Watch trick**. Click **1×** to slow to half speed. **Next trick** advances the replay. Choose **Try trick** for a turn at the controls. |
 | Six tricks in 52 seconds | Left bank, balloon, towers, cat, fry and drone. The next chord appears before the turn. |
-| The whole coast | 23 min 33 s. A continuous flight from the nest to the final climb, showing all seven inputs. |
 | Climb and build speed | 25 seconds to learn the stroke rhythm and see how shifting your weight affects speed. The drill lets the kites go by. |
 | The first three turns | 22.5 seconds to practise the alternating banks before the first low pass. |
 | Miss and circle back | 2 min 01 s. Watch the first fry stay active through a complete turn out to sea. |
@@ -34,9 +35,9 @@ Double-click **Seagull Demo.html** for the same game with a lesson menu and illu
 4. **Near the kites, tap D + J to turn back right.** Brush a balloon with the bird. Turn left again for the towers. A quick tap on the opposite wing arrests a bank. Avoid holding the wing up through the entire turn.
 5. **Line up over the striped towel.** Get low and cross above the cat. The gull lets go automatically. The falling mess carries your momentum and drifts with the wind. Look for the beach camera.
 
-At the moving hand, the ring centres on the tallest fry and the dot follows your beak. Glide past the seaward side of the owner. Keep your wings clear of the shoulder. Start stroking to climb when the snack is secure. Aim through both ends of the striped net before banking away. Holding the wing keys into a post will end your run.
+At the first moving hand, the ring centres on the whole carton and the dot follows your beak. Any exposed fry counts. The restaurant has just one short fry. Glide past the seaward side of the owner. Keep your wings clear of the shoulder. Start stroking to climb when the snack is secure. Aim through both ends of the striped net before banking away. Holding the wing keys into a post will end your run.
 
-A miss leaves the target live. A close miss at the hand shows how far the beak was outside grabbing range and on which side. A missed delivery reports how far it landed outside the basket. The edge arrow points back to the target. Leave room for the turn, even if that means flying away at first. Gain height, make a wide circuit over open water and line up again from a distance. An impact after a theft still ends the entire flight. **R** skips the aftermath and resets to the nest with the same wind.
+A miss leaves the target live. A close miss at the hand shows how far the beak was outside grabbing range and on which side. A miss at the cat reports the distance to the towel. The edge arrow points back to the target. Leave room for the turn, even if that means flying away at first. Gain height, make a wide circuit over open water and line up again from a distance. An impact after a theft still ends the entire flight. **R** skips the aftermath and resets to the nest with the same wind.
 
 ### A timed opening on seed 73
 
@@ -54,7 +55,7 @@ The six successes in this recording arrive at 6.61, 14.15, 21.31, 28.63, 37.18 a
 
 ## Find a climbing rhythm
 
-Open **Seagull Demo.html** and choose **03 Climb and build speed**. Watch the example first, then choose **Try it yourself**. Press Space as the white bar enters the yellow part of the strip and release as it leaves. Your actual keys light up at the top. Each beat takes half a second. Aim for about 0.17 s down and 0.33 s up. Let the wings reopen before the next press. The cue strip follows the clock and never moves the bird.
+Open **Seagull Demo.html** and choose **Climb and build speed**. Watch the example first, then choose **Try it yourself**. Press Space as the white bar enters the yellow part of the strip and release as it leaves. Your actual keys light up at the top. Each beat takes half a second. Aim for about 0.17 s down and 0.33 s up. Let the wings reopen before the next press. The cue strip follows the clock and never moves the bird.
 
 Try two passes. First leave the tail centred. Then, at the start of the third beat, hold **S** for just that beat and let go. The tail stays about 35% forward. Compare the change in height and airspeed. When a dive has already started, S will steepen it.
 
@@ -72,21 +73,85 @@ The drill deliberately flies past the kites. The score remains zero, and the cou
 
 ## How the tricks work
 
-| Task | What counts |
-| --- | --- |
-| Kites and gaps | Bank left under wing control at the start. Cross between the landmarks inside the indicated height and width. |
-| Balloons and bells | Touch a moving balloon or a striped bell pull. Passing through a gap between objects earns nothing. |
-| Duck, socks and fish | Brush a duck ribbon, a hanging sock or a fish. Carry it until the matching delivery, sometimes through a second task. A missed drop keeps your cargo for another pass. |
-| Cat and deliveries | Approach within the height band. The release is automatic when the predicted landing crosses the target line. Score at touchdown inside the towel or basket. |
-| Drone | Draw the camera to the net. Cross the near opening, remain inside for 8 m and fly out the far end. The posts and mesh can crash the gull. |
-| Photobomb | Glide through the frame with wings open and bank under 22°. The picture is taken from the actual flight. A few snapshots stay on the results card until restart. |
-| Sleeping seals and campers | Glide the last 16 m with the wings extended. A late stroke wakes the sleepers. |
-| Skim and flock | Stay in the low lane or between the moving birds for at least the last 16 m. Watch the fill bar. |
-| Boat race | Cross the 40 m start line and beat a boat travelling at 8.6 m/s. The race camera reports the lead in metres. |
-| Hotel and ridge lift | Collect at least 1.1 m of upward air displacement along the approach. The nearer line offers more lift with less room. |
-| Food | The moving fry needs direct beak contact followed by clearance past the owner. Both thefts and the final flyaway are required. |
+Press **H** to pause on the current trick. The first box gives the complete instructions using your own key bindings. While flying, read the prompt for the next action and look at the lower left for the distance, time or score that counts. The small camera shows what happened behind you. Keep steering in the main view.
 
-A close-up never takes over the steering view. There are no extra action buttons or mid-course respawns. All drops, catches and photographs follow from your flight path.
+**Practise one trick.** Choose a numbered trick in **Seagull Demo.html** and click **Try trick**. The demo replays the earlier flight from the nest, then pauses with the instructions open. Click **Fly this trick** to take over with the replay keys released. The exercise ends on success or a crash. Press **R** to return to the lesson. A practice success counts only for that drill. A full run starts at the nest.
+
+**Try the roller coaster first in the demo.** Click **Watch the roller coaster**. The little dot shows your height as you cross the pier. You fly **over** the cars.
+
+1. **Climb.** Tap **Space** about twice a second until you reach 22 m above sea level.
+2. **Stay high.** Cross the red track at 22 m or higher. Add a stroke if you start to sink. Wait for the up arrows to change to green down arrows.
+3. **Dip.** Release **Space** and glide down to 16 m. Tap **S** if you need a steeper descent. The whales mark the start of the next trick.
+
+The start times below are rounded down to the second in **The whole coast** on seed 73. Each trick begins as soon as the previous one succeeds. You can watch any one of them from **Lessons & tricks**. A miss leaves that trick active. Follow the return arrow and make a fresh approach.
+
+### From the nest to the first theft
+
+| # | Start | Trick | What to do |
+| ---: | ---: | --- | --- |
+| 1 | 0:00 | Bank left between the kites | Tap **Space** once. After about a second tap **A + K** together, release, then aim between the kites. |
+| 2 | 0:06 | Pop a party balloon | Bank right with **D + J**. Touch a balloon with any part of the bird. Aim for a cluster. |
+| 3 | 0:14 | Level out between the towers | Level your wings before the gap and hold them level for the last 0.65 s. |
+| 4 | 0:21 | Poop on the sunbathing cat | Straighten up over the striped towel at about 9 m. The automatic drop keeps your sideways speed and drifts in the wind. |
+| 5 | 0:28 | Snatch a jumbo fry | Aim your beak at any exposed stick in the jumbo carton. Skim past the owner and clear the hand. |
+| 6 | 0:37 | Lose the drone in the net | Tap **Space** twice per second to climb. Take your pursuer through both ends of the net before you turn. |
+
+### The wedding and the pier
+
+| # | Start | Trick | What to do |
+| ---: | ---: | --- | --- |
+| 7 | 0:51 | Photobomb the wedding | Stop flapping in the pink frame. Pose for 0.8 s with open wings and less than 22° of bank. |
+| 8 | 0:59 | Shake off the veil | Bank left. Move 20 m out to sea to pull the veil off. Turning back loosens it. |
+| 9 | 1:08 | Teach dolphins to fly | Stay 3–10 m above the water for 108 m. Tap **Space** if you sink toward the spray. |
+| 10 | 1:20 | Return the beach ball | Follow the bouncing ball. Touch the ball with any part of your gull to send it flying. |
+| 11 | 1:32 | Ring the ride bell | Brush a red and white ribbon under the bell. |
+| 12 | 1:44 | Ride the roller coaster | **Climb to 22 m → stay high over the red track → dip to 16 m.** Follow the changing arrows and the little height chart. |
+| 13 | 2:17 | Brake for a whale sneeze | Stay between 4 and 17 m. Briefly squeeze **J + K** together, then release both and clear the spray. |
+| 14 | 2:26 | Sneak past the seal nursery | Let go of **Space** before the seals. Glide 62 m with wings open. A stroke wakes them and resets the distance. |
+
+### The marina and the flying bakery
+
+| # | Start | Trick | What to do |
+| ---: | ---: | --- | --- |
+| 15 | 2:41 | Steal the captain’s hat | Catch the striped boat from behind. Follow its wake at 4–17 m for about two seconds, then overtake the captain. |
+| 16 | 2:51 | Launch a squid on skis | Pull right toward shore for 20 m. When the rope is tight, make one deep stroke to send the squid airborne. |
+| 17 | 3:02 | Weave through the yacht club | Bank right past the green buoys. Reach the orange bend, lift the right wing with **K** and exit to the left. |
+| 18 | 3:36 | Lead the bread strike | Keep up with the V as it curves left at 8–22 m. Fly faster than 8 m/s down the coast. Recruit a pair every five seconds until you have four. |
+| 19 | 3:57 | Dodge the flying toast | Pass the first slice on the left. Duck under the second below 18 m. Fly between the last two. Stay in the 6–26 m band. |
+
+### Hotel row and the bridge
+
+| # | Start | Trick | What to do |
+| ---: | ---: | --- | --- |
+| 20 | 4:17 | Ride the hotel updraft | Fly beside the hotel where the arrows rise. Collect 12 m of lift from the air. Move closer to the wall to fill the meter faster. |
+| 21 | 4:32 | Balance the breakfast egg | Stay at least 32 m up. Keep the pan level for five seconds. A steep bank or a dip spills breakfast. |
+| 22 | 4:45 | Get a speeding ticket | Tap **S** to trade height for speed. Hold an airspeed of at least 13 m/s for a second near the camera. |
+| 23 | 4:55 | Dodge the bridge toll | Steer into the crosswind with **A** or **D**. Accumulate three seconds of sideways drift below 2 m/s. Fly under the road between the pylons. |
+
+### The cliffs and the jetpack
+
+| # | Start | Trick | What to do |
+| ---: | ---: | --- | --- |
+| 24 | 5:21 | Escape the pelican’s bill | The bill rises to meet you. Tap **Space** twice per second and climb through the height shown while still rising. |
+| 25 | 5:38 | Conduct the rubber ducks | Bank left, right, left, right with **K**, **J**, **K**, **J**. Let the ducks finish each three-second wave. |
+| 26 | 5:53 | Bowl with a giant egg | Steer the rolling egg. Keep it in the lane for 32 m, then hit the centre of the pins with it. Correct early. |
+| 27 | 6:07 | Outstare an owl | Point your beak at the owl for six seconds. Watch for mint eyes. Looking away drains the meter. |
+| 28 | 6:16 | Rob a flying pig | Follow the rope to the right. Fly beside the pig for four seconds at 37–61 m to take the pack. |
+| 29 | 6:35 | Pump up the jetpack | Use deep strokes to fill the two tanks. Let your wings reopen between taps. The stripes light up as you charge. |
+| 30 | 6:55 | Rocket to 1,000 m | Hold **W**. At 350 m and 700 m, release it until the empty tank drops, then hold it again. Finish at 1,000 m. |
+| 31 | 7:23 | Dive like a screaming kettle | Hold **S** to dive faster than 35 m/s. Below 740 m, tap **Space** once to blow the lid off. Keep diving. Switch to **W** near 170 m and start rising below 100 m. |
+
+### The arena and the last order
+
+| # | Start | Trick | What to do |
+| ---: | ---: | --- | --- |
+| 32 | 7:53 | Impress the diving judges | Descend for one ten. Glide without flapping for two seconds for the next. Finish with three seconds of level wings between 18 and 42 m. |
+| 33 | 8:13 | Go golden in the arena | Complete six deep strokes in rhythm. Let the wings reopen between beats. A long pause costs the streak. |
+| 34 | 8:23 | Bow to the goose king | Descend before the crowned goose. Stay below 21 m for five seconds while clearing the water. |
+| 35 | 8:35 | Beat the honk squad | Start between the purple stands. Three deep strokes buy four seconds of boost. Glide on gold, then repeat. Beat five geese over 660 m between the rails at 2–46 m. |
+| 36 | 9:14 | Nod to order fries | Bank right toward the fries. Hold **S** to dip your beak. When the fries nod back, hold **W** to raise it. |
+| 37 | 9:27 | Glide in for dessert | Glide under the bunting. Leave **Space** up for at least the last second. Touch the single short fry with your beak and clear the hand. |
+| 38 | 9:42 | Escape with both fries | Climb 7 m above the hand and fly 100 m beyond it. Both have to be true together. You can still crash. |
 
 ## Controls
 

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { shore, ground, Weather, lightX, river, valley } from '../sim/coast'
+import { shore, ground, Weather, lightX, lightS, river, valley } from '../sim/coast'
 import { V, random, clamp, ease } from '../sim/common'
 
 // Repeating value noise with mip maps. All sky, sand and water detail is built locally.
@@ -71,8 +71,8 @@ float windrow(vec2 p,vec2 along){
 }
 void main(){
  vec2 p=vWorld.xz;
- float inland=smoothstep(10240.,10525.,-p.y)*(1.-smoothstep(12235.,12560.,-p.y));
- float shoal=distance(p,vec2(-635.,-14100.))-50.;
+ float inland=smoothstep(4600.,4730.,-p.y)*(1.-smoothstep(5140.,5290.,-p.y));
+ float shoal=distance(p,vec2(${lightX}.,-${lightS}.))-50.;
  float depth=min(bank,shoal);
  float farD=distance(cameraPosition,vWorld);
  float fog=1.-exp(-farD*farD*.0000028);
@@ -145,7 +145,7 @@ function land(s0: number) {
     for (let i = -11; i < 61; i += 0.8) cols.push(i)
     cols.sort((a, b) => a - b)
   }
-  const gorge = s0 >= 10000 && s0 < 12800
+  const gorge = s0 >= 4600 && s0 < 5300
   if (gorge) {
     for (let i = -127; i < 36; i += 3) if (!cols.includes(i)) cols.push(i)
     cols.sort((a, b) => a - b)
@@ -175,7 +175,7 @@ function land(s0: number) {
             .lerp(tmp.set(0xe7c990), 1 - ease(0.1, 3, y))
         if (y > 23) c.set(0x788955).lerp(tmp.set(0x2e5740), 0.37 + 0.3 * rand)
       }
-      if (y > 4 && s > 7100 && s < 10238 && d < 28) {
+      if (y > 4 && s > 3980 && s < 4600 && d < 28) {
         c.set(0x945e48).lerp(
           tmp.set(0xf1bb80),
           clamp(0.41 + rand * 0.36 + 0.28 * Math.sin(y * 0.47 + s * 0.018)),
@@ -223,6 +223,7 @@ function ocean(s0: number, mat: T.ShaderMaterial) {
       x + 8,
       x + 600,
     ]
+    edge.sort((a, b) => a - b)
     for (let k = 0; k < edge.length; k++) {
       const xx = edge[k],
         i = pos.length / 3
@@ -316,7 +317,7 @@ export class Sea {
   }
   draw(camera: T.Camera, t: number, weather: Weather) {
     this.uniforms.time.value = t
-    this.uniforms.dusk.value = ease(12200, 16200, -camera.position.z)
+    this.uniforms.dusk.value = ease(5200, 7180, -camera.position.z)
     if (t < this.lastWind || t - this.lastWind > 0.09) {
       this.lastWind = t
       const { center, chop } = this.uniforms

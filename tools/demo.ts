@@ -6,6 +6,7 @@ import R from '@dimforge/rapier3d-compat'
 import { Game } from '../src/sim/game'
 import { V } from '../src/sim/common'
 import { course, beachCount } from '../src/sim/course'
+import { briefing } from '../src/view/coach'
 import { defaults } from '../src/sim/input'
 import { recorded, stopAt } from './lesson'
 import { dispatch, run, type Change } from './replay'
@@ -18,8 +19,8 @@ function secondPass(id: string, name: string, mode: string, target: number) {
   return { id, name, end: Math.round(summary.time * 120), target, tape: changes }
 }
 const examples = [
-  { id: 'opening', name: 'Six tricks in 52 seconds', end: stopAt.lesson, target: beachCount + 1 },
   { id: 'course', name: 'The whole coast', end: recorded.end, target: course.length },
+  { id: 'opening', name: 'Six tricks in 52 seconds', end: stopAt.lesson, target: beachCount + 1 },
   { id: 'climb', name: 'Climb and build speed', end: stopAt.climb, target: 0, tape: run('climb').changes },
   { id: 'turn', name: 'The first three turns', end: stopAt.save, target: 3 },
   secondPass('retry', 'Miss and circle back', 'circuit', beachCount),
@@ -31,6 +32,18 @@ const runs = examples.map((example) => ({
   seed: 73,
   tape: 'tape' in example ? example.tape : full.filter(([t]) => t < example.end),
 }))
+const reviews = course.map((mark, i) => ({
+  id: mark.kind,
+  name: mark.name,
+  target: i + 1,
+  guide: briefing(
+    mark.kind,
+    defaults.map((_, j) => '{' + j + '}'),
+  ),
+  start: 0,
+  end: 0,
+  reward: mark.reward,
+}))
 const launch = { height: 0, speed: 0 }
 for (const r of runs) {
   const g = new Game(r.seed)
@@ -41,7 +54,12 @@ for (const r of runs) {
   let i = 0
   for (let t = 0; t < r.end; t++) {
     if (r.tape[i]?.[0] === t) dispatch(g.keys, r.tape[i++][1])
+    const prior = g.index
     g.step()
+    if (r.id === 'course' && g.index !== prior) {
+      reviews[prior].end = Math.min(recorded.end, g.tick + 156)
+      if (reviews[g.index]) reviews[g.index].start = g.tick
+    }
     assert.equal(g.tick, t + 1)
   }
   assert.equal(i, r.tape.length)
@@ -56,7 +74,7 @@ for (const r of runs) {
 }
 const base = readFileSync('Seagull.html', 'utf8')
 const lessonPage = readFileSync('tools/demo.html', 'utf8').replace('/* DEMO_DATA */', () =>
-  JSON.stringify({ defaults, runs, launch, total: course.length }).replaceAll('<', '\\u003c'),
+  JSON.stringify({ defaults, runs, launch, reviews, total: course.length }).replaceAll('<', '\\u003c'),
 )
 const html = base.replace('</main>', () => '</main>\n' + lessonPage)
 assert.ok(html.includes(lessonPage) && html.replace('\n' + lessonPage, '') === base)

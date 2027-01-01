@@ -299,7 +299,10 @@ export class Gull {
       )
     this.tail.build(root)
   }
-  draw(b: Pose, t: number, idle: boolean, crash: boolean, food: boolean) {
+  draw(b: Pose, t: number, idle: boolean, crash: boolean, food: boolean, golden = false) {
+    plumage.color.setHex(golden ? 0xffb510 : 0xffffff)
+    plumage.emissive.setHex(golden ? 0xb65c04 : 0)
+    down.emissive.setHex(golden ? 0xffad16 : 0x8c96a2)
     b.place(this.root.position.setScalar(0))
     this.root.quaternion.copy(b.q)
     this.shapeBody(b)

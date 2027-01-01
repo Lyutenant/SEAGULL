@@ -3,9 +3,14 @@ import { Game, Event } from './sim/game'
 import { shore } from './sim/coast'
 import { course } from './sim/course'
 import { tunnelDistance } from './sim/tricks'
-const loops = ['surf', 'breeze', 'rush', 'flutter', 'rotors'] as const
+const loops = ['surf', 'breeze', 'rush', 'flutter', 'rotors', 'booster'] as const
 export const cues = [
   ...loops,
+  'honk',
+  'kettle',
+  'sneeze',
+  'strike',
+  'oink',
   'stroke',
   'recover',
   'cry',
@@ -32,6 +37,7 @@ export function levels(g: Game) {
     breeze: 0.19 * fly * (1 - ease(12, 24, speed)),
     rush: 0.27 * fly * ease(9, 26, speed),
     flutter: 0.23 * fly * separation,
+    booster: fly * 0.53 * ease(2, 30, Math.abs(g.bird.jet.y)),
     rotors: g.goal?.kind === 'drone' ? fly * (0.17 + 0.32 * ease(140, 9, tunnelDistance(g.goal, p))) : 0,
   }
 }
@@ -134,6 +140,8 @@ export class Mix {
       const strength = clamp((left.effort + right.effort) / 66, 0.39, 1)
       this.play(name, i ? 0.24 : 0.56 * strength)
     }
+    if (name === 'whistle') this.play('kettle', 0.38)
+    if (name === 'sneeze') this.play('sneeze', 0.61)
     if (name === 'crash') {
       this.stop()
       const why = game.cause
@@ -149,16 +157,15 @@ export class Mix {
       } else if (k === 'cat') {
         this.play('splat', 0.82)
         this.play('cat', 0.8, 0.18, false, 0.145)
-      } else if (k === 'photo') this.play('shutter', 0.78)
+      } else if (k === 'photo' || k === 'speed') this.play('shutter', 0.78)
       else if (k === 'bell') this.play('bell', 0.82)
-      else if (k === 'drone') this.play('bounce', 0.65)
-      else if (k === 'duck') this.play('squeak', 0.68)
-      else if (k === 'fish' || k === 'socks') this.play('recover', 0.55)
-      else if (k === 'deliver') {
-        this.play('splash', 0.31)
-        if (game.tricks.lastCargo === 'duck') this.play('squeak', 0.56, 0.23, false, 0.22)
-      } else if (k === 'skim') this.play('splash', 0.28, -0.48)
-      else if (k === 'flock' || k === 'sprint') this.play('cry', 0.31, 0.44)
+      else if (k === 'bowl') this.play('strike', 0.63)
+      else if (k === 'pig') this.play('oink', 0.52, 0.32)
+      else if (k === 'drone' || k === 'volley') this.play('bounce', 0.65)
+      else if (k === 'parade') this.play('squeak', 0.55)
+      else if (k === 'crown' || k === 'race' || k === 'bow') this.play('honk', 0.74)
+      else if (k === 'skim' || k === 'ski' || k === 'sneeze') this.play('splash', 0.38)
+      else if (k === 'flock' || k === 'dive' || k === 'pelican' || k === 'owl') this.play('cry', 0.43)
       else if (k !== 'quiet') this.play('bell', 0.41)
     }
     if (name === 'win') {
@@ -166,12 +173,16 @@ export class Mix {
       this.play('cry', 0.53)
     }
   }
+  private honked = -1
   update(game: Game) {
     if (!this.ctx || (game.phase !== 'flying' && game.phase !== 'nest')) return
+    const lap = game.tricks.racing ? Math.floor((game.time - game.tricks.raceTime) / 5) : -1
+    if (lap >= 0 && lap !== this.honked) this.play('honk', 0.48, lap % 2 ? -0.55 : 0.55)
+    this.honked = lap
     const values = levels(game)
     for (const key of loops) {
       if (!this.tracks.has(key)) {
-        if (key === 'rotors' && !values.rotors) continue
+        if ((key === 'rotors' || key === 'booster') && !values[key]) continue
         const track = this.play(key, 0, 0, true)
         if (track) this.tracks.set(key, track)
       }

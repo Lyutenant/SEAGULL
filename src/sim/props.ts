@@ -51,8 +51,8 @@ export function objects(id: number) {
     add(k, x, ground(x, s, d), s, w, h, l, n)
   }
   const start = id * block
-  if (start < 7200 || start >= 12600) {
-    const crowded = start < 800 || start > 15400
+  if (start < 4000 || start >= 5300) {
+    const crowded = start < 800 || start > 7000
     for (let i = 0; i < (crowded ? 15 : 6); i++) {
       const s = start + rand() * 100
       if (s < 26 || Math.abs(s - 1410) < 44 || Math.abs(s - 234) < 12) continue
@@ -73,17 +73,17 @@ export function objects(id: number) {
         at('house', 76 + row * 26 + rand() * 4, s, 11 + rand() * 8, 5 + rand() * 13, 10 + rand() * 8)
         if ((row === 0 && (j === 1 || j === 4)) || (row === 1 && j === 3)) list.pop()
       }
-    if (start >= 4200 && start < 5550)
+    if (start >= 3100 && start < 3500)
       for (let j = 0; j < 2; j++) at('hotel', 34, start + j * 50 + 23, 31, 42 + rand() * 24, 41)
   } else
     for (let i = 0; i < 34; i++) {
       const s = start + rand() * 100
       at('pine', 31 + rand() * 110, s, 0.68, 6 + rand() * 11)
-      if (s > 10500 && s < 12200) at('pine', -135 - rand() * 70, s, 0.68, 7 + rand() * 11)
+      if (s > 4700 && s < 5200) at('pine', -135 - rand() * 70, s, 0.68, 7 + rand() * 11)
     }
   for (let j = 0; j < 5; j++) {
     const s = start + rand() * 100
-    const tall = (s > 7000 && s < 10100) || s < 90
+    const tall = (s > 4000 && s < 4580) || s < 90
     add(
       'stack',
       shore(s) - (tall ? 108 : 145) - rand() * 218,
@@ -94,15 +94,15 @@ export function objects(id: number) {
       11 + rand() * 30,
     )
     if ((!tall && (j > 0 || id % 3 === 0)) || (tall && j > 2)) list.pop()
-    if (s < 6900 || s > 12700) at('rock', -rand() * 11, s, 1 + rand() * 4, 1 + rand() * 3)
+    if (s < 4000 || s > 5300) at('rock', -rand() * 11, s, 1 + rand() * 4, 1 + rand() * 3)
   }
-  if (start < 10000 || start > 12700) {
+  if (start < 4600 || start > 5300) {
     const s = start + rand() * 100
-    if (Math.abs(s - 6420) > 70 && Math.abs(s - 16650) > 200 && Math.abs(s - 414) > 120) {
+    if (Math.abs(s - 3820) > 70 && Math.abs(s - 7250) > 200 && Math.abs(s - 414) > 120) {
       add('boat', shore(s) - 96 - rand() * 350, 0, s, 4, 2.1, 12)
     }
   }
-  if (id >= 103 && id <= 124) {
+  if (id >= 47 && id <= 51) {
     for (let j = 0; j < 32; j++) {
       const s = start + rand() * 100,
         d = (j % 2 === 0 ? -1 : 1) * rand() * 17 + (j % 2 === 0 ? -104 : 2)
@@ -110,41 +110,38 @@ export function objects(id: number) {
     }
   }
   // Long reaches use visible wayfinding landmarks instead of loading gates.
-  if ([7, 9, 18, 33, 35, 39, 54, 71, 129, 133, 137, 142, 147, 151, 155, 160].includes(id)) {
+  if ([7, 9, 18, 29, 35, 55, 58, 61, 70].includes(id)) {
     const s = start + 58
-    const x = s < 12000 ? shore(s) - 101 : s < 14100 ? -45 - (s - 12450) * 0.392 : -686 + (s - 14100) * 0.246
-    for (const side of [-1, 1]) {
-      const xx = x + side * 73
-      add('boat', xx, 0, s, 5, 2.2, 14, 0.043)
-      add('sail', xx, 1.1, s, 1, 16, 9, 0.043)
-    }
-    if (id === 35 || id === 133 || id === 147) add('ferry', x - 143, 0, s + 14, 19, 14.2, 68)
+    const x = shore(s) - 190
+    add('boat', x, 0, s, 5, 2.2, 14, 0.043)
+    add('sail', x, 1.1, s, 1, 16, 9, 0.043)
+    if (id === 35 || id === 58) add('ferry', x - 143, 0, s + 14, 19, 14.2, 68)
   }
   if (id >= 8 && id <= 10) {
     for (let i = 0; i < 10; i++) at('house', 37, start + i * 10, 6, 3.2, 6)
   }
-  if (id === 32 || id === 40) {
+  if (id === 30 || id === 36) {
     const s = start + 62,
       x = shore(s) + 53
     add('post', x, 1.2, s, 16, 32, 16, 0.23)
     add('dome', x, 33, s, 17, 12)
   }
-  if (id === 64) {
-    for (const x of [-468, 256]) add('stack', x, -4, 6420, 102, 69, 128)
+  if (id === 38) {
+    for (const x of [-468, 256]) add('stack', x, -4, 3820, 102, 69, 128)
   }
-  if ([106, 110, 115, 120].includes(id)) {
+  if ([47, 50, 51].includes(id)) {
     at('flag', -112, start + 46, 0.27, 19)
     at('flag', 7, start + 46, 0.27, 19)
   }
-  if (id === 111) {
-    const s = 11148,
+  if (id === 49) {
+    const s = 4948,
       x = shore(s) - 48
     add('deck', x, 20, s, 281, 2.8, 9)
     for (let j = -4; j <= 4; j++) add('post', x + 32 * j, -1, s, 5, 21, 8, 0.26)
   }
-  if (id === 166) {
-    for (let i = 0; i < 4; i++) add('rope', -84, 10.65 - i * 0.61, 16606 + i * 17, 19, 1.14, 0.18, 0.12)
-    for (let i = 0; i < 8; i++) add('post', -103, -1, 16572 + i * 18, 1.33, 5.44)
+  if (id === 72) {
+    for (let i = 0; i < 4; i++) add('rope', -84, 10.65 - i * 0.61, 7206 + i * 17, 19, 1.14, 0.18, 0.12)
+    for (let i = 0; i < 8; i++) add('post', -103, -1, 7172 + i * 18, 1.33, 5.44)
   }
   if (id === 0) {
     add('flag', 4, ground(4, -1), -1, 0.07, 3.3)
@@ -191,44 +188,44 @@ export function objects(id: number) {
         add('mast', x, 1, s, 0.22, 15 + rand() * 9, 0.22, 0.04)
       }
     }
-  if (id === 64) {
-    add('deck', -100, 61, 6420, 730, 5, 22)
+  if (id === 38) {
+    add('deck', -100, 61, 3820, 730, 5, 22)
     for (const x of [-248, 16]) {
       for (const side of [-1, 1]) {
-        add('post', x, -2, 6420 + side * 10, 9, 125, 6, 0.01)
-        add('post', x, -2, 6420 + side * 10, 16, 12, 10, 0.7)
+        add('post', x, -2, 3820 + side * 10, 9, 125, 6, 0.01)
+        add('post', x, -2, 3820 + side * 10, 16, 12, 10, 0.7)
       }
-      for (const y of [45, 82, 108]) add('post', x, y, 6420, 7, 5, 24, 0.01)
+      for (const y of [45, 82, 108]) add('post', x, y, 3820, 7, 5, 24, 0.01)
     }
     for (let j = -37; j <= 37; j++)
       for (const side of [-1, 1]) {
         const x = -116 + j * 9
         const h = 9 + 44 * Math.pow(Math.min(1, Math.abs(132 - Math.abs(Math.abs(x + 116) - 132)) / 132), 2)
-        add('cable', x, 66, 6420 + side * 10, 0.32, h, 0.32)
+        add('cable', x, 66, 3820 + side * 10, 0.32, h, 0.32)
       }
   }
-  if (id === 97) {
-    const x = shore(9760) - 34
-    add('arch', x, 26, 9760, 58, 12, 20)
-    for (const side of [-1, 1]) add('stack', x + side * 23, -4, 9760, 18, 36, 25)
+  if (id === 43) {
+    const x = shore(4360) - 34
+    add('arch', x, 26, 4360, 58, 12, 20)
+    for (const side of [-1, 1]) add('stack', x + side * 23, -4, 4360, 18, 36, 25)
   }
-  if (id === 141) add('beacon', lightX, 15, lightS, 12, 46, 12)
-  if (id === 166) {
-    add('deck', -54, 2.25, 16632, 101, 0.85, 142)
+  if (id === 66) add('beacon', lightX, 15, lightS, 12, 46, 12)
+  if (id === 72) {
+    add('deck', -54, 2.25, 7232, 101, 0.85, 142)
     for (const x of [-94, -74]) {
-      add('awning', x, 7, 16645, 7, 1.4, 92)
+      add('awning', x, 7, 7245, 7, 1.4, 92)
       for (let j = 0; j < 10; j++) {
-        const s = 16603 + j * 10
+        const s = 7203 + j * 10
         add('post', x, 3.1, s, 0.24, 4.1)
         add('table', x + (x === -94 ? 2 : -2), 3.1, s + 4, 2.6, 1.1)
         add('walker', x, 3.1, s + 2, 0.5, 1.76)
       }
     }
-    for (const x of [-92, -76]) add('flag', x, 3.1, 16585, 0.2, 12)
-    add('awning', -84, 12.8, 16585, 16, 1.1, 5)
-    add('house', -40, 3.1, 16652, 36, 14, 65)
+    for (const x of [-92, -76]) add('flag', x, 3.1, 7185, 0.2, 12)
+    add('awning', -84, 12.8, 7185, 16, 1.1, 5)
+    add('house', -40, 3.1, 7252, 36, 14, 65)
   }
-  if (id === 167) for (const x of [-101, -67]) add('flag', x, 0, 16755, 0.25, 18)
+  if (id === 73) for (const x of [-101, -67]) add('flag', x, 0, 7340, 0.25, 18)
   // Remove incidental deck chairs and bathers under the cat's towel.
   // Leave the cell's random sequence untouched.
   if (id === 3) {
@@ -238,7 +235,8 @@ export function objects(id: number) {
     }
   }
   for (const g of course) {
-    if (Math.floor(g.s / block) !== id) continue
+    const at = g.kind === 'quiet' ? g.start! + 45 : g.s
+    if (Math.floor(at / block) !== id) continue
     const { x, y, s, w, h } = g
     if (g.kind === 'drone') {
       const base = Math.max(0, ground(x, s))

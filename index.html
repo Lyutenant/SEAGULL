@@ -78,6 +78,42 @@
         <div id="leg"></div>
         <div id="task"></div>
         <div id="detail"></div>
+        <div id="ride" hidden aria-label="Coaster height and distance">
+          <svg viewBox="0 0 330 98" aria-hidden="true">
+            <path fill="#83dadd29" d="M0 80Q83 76 162 80T330 80V98H0Z" />
+            <path
+              stroke="#89b3c6"
+              stroke-width="2"
+              d="M147 63H180M151 65V79M175 65V79M163 65V79M151 65L163 78L175 65"
+            />
+            <path fill="none" stroke="#ff965d" stroke-width="2.4" d="M144 60Q152 40 160 53T183 49" />
+            <path
+              fill="none"
+              stroke="#97b3bc"
+              opacity=".6"
+              stroke-dasharray="3 4"
+              d="M10 32H180V76M180 44H320"
+            />
+            <g stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="3">
+              <path class="ascent" d="M14 55Q45 51 99 32" />
+              <path class="top" d="M99 32H180" />
+              <path class="descent" d="M180 32C223 32 236 44 280 44H316" />
+            </g>
+            <text class="ascent" x="14" y="17">1 · Climb</text>
+            <text class="top" x="105" y="17">2 · Stay high</text>
+            <text class="descent" x="238" y="17">3 · Dip</text>
+            <text class="ascent" x="79" y="55">22 m</text>
+            <text class="descent" x="258" y="64">16 m</text>
+            <text fill="#caeaf0" x="146" y="93">PIER</text>
+            <g id="car">
+              <circle r="7" fill="#142e40" stroke="#fff" stroke-width="2" />
+              <path fill="#ffda68" d="M-3 -4L5 0L-3 4Z" />
+            </g>
+          </svg>
+        </div>
+        <div id="boost" hidden>
+          <b id="boost-mode"></b><span><i id="boost-fill"></i></span>
+        </div>
         <div id="meter" hidden><i id="fill"></i></div>
       </div>
       <div id="sight" aria-hidden="true">
@@ -115,33 +151,36 @@
           <div id="result"></div>
           <div id="album" hidden aria-label="Snapshots of this flight"></div>
           <div id="guide">
-            <p>
+            <div id="current-guide">
+              <strong id="guide-task"></strong>
+              <div id="briefing"></div>
+            </div>
+            <p id="launch-help">
               Tap <strong id="power-key"></strong> to launch. Bank left between the kites, then right for the
               balloons. To climb, tap twice a second. Give the wings more time up than down.
             </p>
             <div id="bindings"></div>
-            <p>
-              <strong>Aim.</strong> Guide the white flight dot into the gold corners. Mint means your current
-              line intersects the target. Watch the task below and circle back after a miss. Grabs and drops
-              happen automatically.
-            </p>
-            <p>
-              <strong>Turn.</strong> Tap <strong id="turn-left"></strong> for left or
-              <strong id="turn-right"></strong> for right. Steer toward the gold dot under Balance to reduce
-              sideslip. Lift the opposite wing to roll out.
-            </p>
-            <p>
-              <strong>Tail.</strong> Balance stays where you leave it. Steering springs back on release. Hard
-              turns and flares spread the feathers automatically.
-            </p>
-            <p>
-              <strong>Stall.</strong> Rapid feather flutter warns of lost lift. Release the wing keys, lower
-              your beak and regain speed before pulling up.
-            </p>
-            <p>
-              <strong>Wind.</strong> The arrow points downwind. The top of the ring is ahead. Rise and sink
-              are in m/s. The tuft leans with the air passing over you.
-            </p>
+            <details id="more-help">
+              <summary>Aiming, turning and stall recovery</summary>
+              <p>
+                <strong>Aim.</strong> Guide the white flight dot into the gold corners. Mint means your
+                current line intersects the target. Watch the meter for longer stunts. You can circle back
+                after a miss. Grabs and drops happen automatically.
+              </p>
+              <p>
+                <strong>Turn.</strong> Tap <strong id="turn-left"></strong> for left or
+                <strong id="turn-right"></strong> for right. Steer toward the gold dot under Balance to reduce
+                sideslip. Lift the opposite wing to roll out.
+              </p>
+              <p>
+                <strong>Tail.</strong> Balance stays where you leave it. Steering springs back on release.
+                Hard turns and flares spread the feathers automatically.
+              </p>
+              <p>
+                <strong>Stall.</strong> Rapid feather flutter warns of lost lift. Release the wing keys, lower
+                your beak and regain speed before pulling up.
+              </p>
+            </details>
             <div class="volume">
               <label for="vol">Sound</label
               ><input type="range" min="0" max="100" id="vol" value="74" /><button id="default">

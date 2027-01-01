@@ -15,32 +15,20 @@ const bays = [
   [1800, -2],
   [2230, 160],
   [2490, 113],
-  [3070, -24],
-  [3640, 49],
-  [4060, 7],
-  [4710, -132],
-  [5360, -130],
-  [5900, 17],
-  [6600, 156],
-  [7250, 48],
-  [7930, -185],
-  [8620, -62],
-  [9060, -125],
-  [9570, 26],
-  [10120, -110],
-  [10600, -40],
-  [11100, 139],
-  [11650, 260],
-  [12150, 135],
-  [12750, -80],
-  [13600, 142],
-  [14400, 208],
-  [15100, 76],
-  [15700, -72],
-  [16200, -80],
-  [16650, -8],
-  [17100, -47],
-  [18000, 65],
+  [2920, -25],
+  [3210, -112],
+  [3450, -130],
+  [3800, 120],
+  [4120, -86],
+  [4500, -104],
+  [4780, 25],
+  [5100, 36],
+  [5430, -30],
+  [6200, 66],
+  [6900, 7],
+  [7250, -8],
+  [7800, -47],
+  [8800, 65],
 ]
 export function shore(s: number) {
   let l = 0,
@@ -53,21 +41,21 @@ export function shore(s: number) {
   return lerp(bays[l][1], bays[r][1], ease(bays[l][0], bays[r][0], s))
 }
 const zone = (s: number, from: number, to: number, d: number) => ease(from - d, from, s) * ease(to + d, to, s)
-export const ridge = (s: number) => zone(s, 7460, 10200, 440)
-export const valley = (s: number) => zone(s, 10500, 12250, 460)
-export const hotels = (s: number) => zone(s, 4300, 5500, 145)
+export const ridge = (s: number) => zone(s, 4090, 4510, 155)
+export const valley = (s: number) => zone(s, 4730, 5140, 155)
+export const hotels = (s: number) => zone(s, 3100, 3500, 100)
 export const river = (s: number) => -62 + 24 * Math.sin(s * 0.012) + 9 * Math.sin(s * 0.029)
 export const beach = (d: number) => Math.min(1.22, d * 0.14)
 export const nestY = 30
-export const lightX = -635,
-  lightS = 14100
+export const lightX = -325,
+  lightS = 6630
 export function ground(x: number, s: number, d = x - shore(s)) {
   let h = beach(d) + Math.max(0, d - 62) * 0.117
   if (s < 70) {
     const r = Math.hypot(x * 0.8, Math.max(s + 9, 0))
     h = Math.max(h, (nestY - 0.32) * ease(19, 9, r))
   }
-  if (s > 6900 && s < 12800) {
+  if (s > 3920 && s < 5350) {
     h += ridge(s) * ease(-3, 19, d) * (63 + 16 * Math.sin(0.024 * s) + 5 * Math.sin(0.131 * s))
     const v = valley(s)
     if (v > 0) {
@@ -125,7 +113,7 @@ export class Weather implements Air {
       pass = valley(s)
     const front = Math.sin(s * 0.019 - t * 0.72 + x * 0.17 + a)
     const gust = this.pattern.gust * ease(0.55, 1, front) * Math.sin(x * 0.31 + s * 0.061 - t * 1.14 + b)
-    const span = zone(s, 5980, 6900, 300)
+    const span = zone(s, 3670, 3960, 130)
     const flow =
       (lerp(this.pattern.beach, 2.36 * this.pattern.offshore, open) + span * 1.6 + 0.7 * cliff) *
       (0.98 + 0.15 * Math.sin(0.006 * s - t * 0.21 + b) + 0.135 * gust)

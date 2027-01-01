@@ -78,7 +78,7 @@ try {
     await practice.setViewportSize({ width: 1920, height: 1080 })
     await attach(practice, [])
     await practice.goto(url + '?inspect&seed=73')
-    await practice.waitForFunction(() => window.flightStatus?.().ready === 18, undefined, {
+    await practice.waitForFunction(() => window.flightStatus?.().ready === 24, undefined, {
       polling: 50,
       timeout: 12000,
     })
@@ -91,13 +91,13 @@ try {
     const run = await context.newPage()
     await attach(run, JSON.parse(readFileSync('tests/seed73.keys.json', 'utf8')))
     await run.goto(url + '?inspect&seed=73')
-    await run.waitForFunction(() => window.flightStatus?.().ready === 18, undefined, {
+    await run.waitForFunction(() => window.flightStatus?.().ready === 24, undefined, {
       polling: 50,
       timeout: 12000,
     })
     await run.mouse.click(12, 12)
     let last = 0
-    for (const end of [4700, 90000, recorded.end]) {
+    for (const end of [4700, 54000, recorded.end]) {
       await run.evaluate((n) => window.advanceFlight(n), end - last)
       last = end
       const s = await run.evaluate(() => window.flightStatus())
@@ -116,7 +116,7 @@ try {
     await run.evaluate(() => window.pump(1))
     assert.equal((await run.evaluate(() => window.flightStatus())).phase, 'nest')
     assert.deepEqual(errors, [])
-    console.log('Offline recorded flight completed from nest to exit. All 18 clips decoded.')
+    console.log('Offline recorded flight completed from nest to exit. All 24 clips decoded.')
   }
 } finally {
   await browser.close()

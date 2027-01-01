@@ -1,23 +1,16 @@
 // Moving props are drawn in the coast's existing instancing batches. The
 // projections, contacts and scoring use the same centres as these models.
 import { V, clamp, ease, rad } from '../sim/common'
-import { course, target, cargoKind, landingHeight, type Gate, type Cargo } from '../sim/course'
-import {
-  balloons,
-  balloonZ,
-  ribbonX,
-  ribbonZ,
-  ribbonTime,
-  item,
-  rows,
-  rowHeight,
-  sockTilt,
-} from '../sim/collect'
-import { tunnelDistance, speedboat, sleeper, chaseDepth } from '../sim/tricks'
+import { course, target, landingHeight, type Gate } from '../sim/course'
+import { balloons, balloonZ, ribbonX, ribbonZ, ribbonTime } from '../sim/collect'
+import { tunnelDistance, sleeper, chaseDepth } from '../sim/tricks'
 import type { Game } from '../sim/game'
 import { Shapes, colors } from './shape'
+import { arena } from './arena'
+import { stunts } from './stunts'
+import { flockX } from '../sim/stunts'
 
-const { white, orange, red, navy, ink, lemon, blue, foam, wood } = colors
+const { white, orange, red, navy, ink, lemon, foam, wood } = colors
 const pink = 0xff4688,
   teal = 0x12c6b0,
   purple = 0x754bbb
@@ -228,84 +221,22 @@ function duck(b: Shapes, x: number, y: number, z: number, s: number) {
     b.add('ball', 0xffb719, x + side * 0.49 * s, y + 0.06 * s, z, 0.31 * s, 0.46 * s, 0.88 * s, 0.21)
   }
 }
-function sock(b: Shapes, x: number, y: number, z: number, s: number, c: number, tilt: number) {
-  b.add('pole', c, x, y, z, 0.51 * s, 1.23 * s, 0.42 * s, 0, 0, tilt)
-  b.add('ball', c, x + s * (0.21 + 0.61 * tilt), y - 0.59 * s, z, 0.96 * s, 0.47 * s, 0.47 * s)
-  for (const dy of [0.5, 0.32])
-    b.add('pole', white, x - s * dy * tilt, y + s * dy, z, 0.527 * s, 0.088 * s, 0.442 * s, 0, 0, tilt)
-  b.add('ball', white, x + s * (0.58 + 0.61 * tilt), y - 0.59 * s, z, 0.3 * s, 0.36 * s, 0.42 * s)
-}
-function fish(b: Shapes, x: number, y: number, z: number, s: number, t: number) {
-  b.add('ball', 0xc8f9f5, x, y, z, 1.5 * s, 0.61 * s, 0.47 * s)
-  b.add('ball', blue, x, y + 0.14 * s, z, 1.41 * s, 0.42 * s, 0.36 * s)
-  b.add(
-    'cone',
-    teal,
-    x - 0.85 * s,
-    y,
-    z,
-    0.73 * s,
-    0.64 * s,
-    0.25 * s,
-    0,
-    Math.sin(t * 5) * 0.4,
-    -Math.PI / 2,
-  )
-  for (const sign of sides) {
-    b.add(
-      'ball',
-      0x90e9ea,
-      x + 0.09 * s,
-      y + 0.046 * s,
-      z + sign * 0.28 * s,
-      0.45 * s,
-      0.094 * s,
-      0.43 * s,
-      sign * 0.43 * Math.sin(t * 6),
-      0,
-      0.16,
-    )
-  }
-  b.add('ball', ink, x + 0.48 * s, y + 0.081 * s, z + 0.18 * s, 0.13 * s)
-  b.add('cone', teal, x - 0.13 * s, y + 0.34 * s, z, 0.3 * s, 0.36 * s, 0.13 * s, 0, 0, 0.47)
-}
-const parcel = (b: Shapes, item: Cargo, p: V, t: number, size: number) => {
-  const { x, y, z } = p
-  if (item === 'duck') duck(b, x, y, z, size)
-  if (item === 'socks') sock(b, x, y, z, size, pink, Math.sin(t * 6) * 0.26)
-  if (item === 'fish') fish(b, x, y, z, size, t)
-}
-
 function pickup(b: Shapes, g: Gate, t: number) {
   const { x, y, z } = target(g, t, centre)
-  if (g.kind === 'duck' || g.kind === 'bell') {
-    const bell = g.kind === 'bell'
-    const top = y + g.h + 0.6
-    if (bell) {
-      b.add('taper', 0xf7ad25, x, top + 0.76, z, 2.32, 2.23, 2.32)
-      b.add('cap', lemon, x, top + 1.75, z, 1.49, 1.35, 1.49)
-      b.add('pole', lemon, x, top - 0.32, z, 2.74, 0.35, 2.74)
-      b.add('ball', wood, x, top - 0.55, z, 0.73)
-      b.add('halo', orange, x, top + 2.62, z, 1.02, 1.02, 3)
-    } else duck(b, x, top + 0.86, z, 2.5)
-    for (let j = -3; j <= 3; j++) {
-      const xx = x + j * 1.08
-      b.beam(orange, x, top, z, xx, top - 0.85, z, 0.084)
-      ribbon(b, xx, top - 0.85, z, ribbonTime(g, j, t), bell ? red : orange, g.h * 2)
-    }
-    return
-  }
-  for (let row = 0; row < rows(g); row++) {
-    const dy = rowHeight(g, row)
-    if (g.kind === 'socks') b.beam(ink, x - 4.1, y + dy + 0.8, z, x + 4.1, y + dy + 0.8, z, 0.056)
-    for (let i = -2; i <= 2; i++) {
-      item(g, i, row, t, point).add(centre)
-      if (g.kind === 'fish') fish(b, point.x, point.y, point.z, 0.85, t + row * 9 + i * 7)
-      else sock(b, point.x, point.y, point.z, 1.17, party[(i + row * 2 + 4) % 7], sockTilt(row, i, t))
-    }
+  const top = y + g.h + 0.6
+
+  b.add('taper', 0xf7ad25, x, top + 0.76, z, 2.32, 2.23, 2.32)
+  b.add('cap', lemon, x, top + 1.75, z, 1.49, 1.35, 1.49)
+  b.add('pole', lemon, x, top - 0.32, z, 2.74, 0.35, 2.74)
+  b.add('ball', wood, x, top - 0.55, z, 0.73)
+  b.add('halo', orange, x, top + 2.62, z, 1.02, 1.02, 3)
+
+  for (let j = -3; j <= 3; j++) {
+    const xx = x + j * 1.08
+    b.beam(orange, x, top, z, xx, top - 0.85, z, 0.084)
+    ribbon(b, xx, top - 0.85, z, ribbonTime(j, t), red, g.h * 2)
   }
 }
-
 function seal(b: Shapes, x: number, y: number, z: number, t: number, awake: boolean) {
   const gray = 0x5d7083,
     fy = y + (awake ? 0.82 : 0.43) + 0.051 * Math.sin(t * 2)
@@ -329,24 +260,6 @@ function seal(b: Shapes, x: number, y: number, z: number, t: number, awake: bool
     )
   }
   b.add('ball', ink, x, fy + 0.019, z + 0.58, 0.19, 0.14, 0.12)
-}
-function dropZone(b: Shapes, g: Gate, t: number, item: Cargo | undefined, age: number) {
-  const x = g.x,
-    y = landingHeight(g),
-    z = -g.s
-  b.add('halo', orange, x, y, z, 2 * g.w, 2 * g.w, 9, -Math.PI / 2)
-  for (let j = 0; j < 16; j++) {
-    const a = (j * Math.PI) / 8
-    const xx = x + Math.sin(a) * g.w,
-      zz = z + Math.cos(a) * g.w
-    b.add('ball', j % 2 ? white : lemon, xx, y, zz, 1.16, 0.49, 0.52, 0, a)
-  }
-  for (let j = -1; j <= 1; j++) {
-    if (item === 'duck') duck(b, x + j * 2.1, y + 0.59, z - 1.5 + 0.45 * Math.sin(t + j), 1.16)
-    if (item === 'fish') seal(b, x + j * 2.3, y + 0.45, z - 1, t + j, age < 1.4)
-    if (item === 'socks') sock(b, x + j * 1.17, y + 0.49, z - 2, 1, party[j + 2], j * 0.42)
-  }
-  if (age >= 0 && item) parcel(b, item, point.set(x, y + 0.45, z + 1.3), t, 0.84)
 }
 function quadcopter(b: Shapes, x: number, y: number, z: number, t: number, age: number) {
   const down = age < 0 ? 0 : Math.min(1, age * 2.3)
@@ -397,12 +310,12 @@ function drone(b: Shapes, g: Gate, t: number, game: Game, age: number) {
   quadcopter(b, point.x, point.y, point.z, t, -1)
 }
 
-function seaLife(b: Shapes, g: Gate, t: number) {
+function seaLife(b: Shapes, g: Gate, t: number, s: number) {
   for (let i = -2; i <= 2; i++) {
-    const z = -g.s + 10 + i * 8,
+    const z = -s - 27 + i * 8,
       x = g.x + 5 * i
     const u = (t * 0.38 + i * 1.75 + 10) % 1
-    const y = 3.4 * Math.sin(u * Math.PI) - 0.85
+    const y = (s > g.start! ? 7 : 3.4) * Math.sin(u * Math.PI) - 0.85
     const pitch = Math.cos(u * Math.PI) * 0.66
     const xx = x + u * 14 - 7
     b.add('ball', 0x5183a0, xx, y, z, 3.28, 0.81, 0.84, 0, 0, pitch)
@@ -445,10 +358,12 @@ function seaLife(b: Shapes, g: Gate, t: number) {
       )
   }
 }
-function company(b: Shapes, g: Gate, t: number, z: number) {
-  const { x, y } = target(g, t, centre)
+function company(b: Shapes, g: Gate, t: number, z: number, pairs: number) {
+  const pos = target(g, t, centre)
+  const x = pos.x + flockX(-z) - g.x,
+    y = pos.y
   for (const sign of sides)
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < pairs; i++) {
       const dx = x + (6 + 2.3 * i) * sign,
         dy = y - 1 + i * 0.2 + Math.sin(t + i) * 0.23,
         dz = z + i * 2.7
@@ -473,53 +388,10 @@ function company(b: Shapes, g: Gate, t: number, z: number) {
       }
     }
 }
-function boat(b: Shapes, g: Gate, t: number, game: Game, age: number) {
-  const r = game.tricks
-  const side = age >= 0 ? r.lastSide : r.racing || Math.sign(game.bird.p.z + g.s) || 1
-  const elapsed = age >= 0 ? game.time - r.lastRaceTime : r.racing ? game.time - r.raceTime : 0
-  const { x, y, z } = speedboat(g, side, elapsed, point)
-  b.add('ball', red, x, y - 0.4, z, 3.36, 2.02, 9.5)
-  b.add('ball', white, x, y + 0.04, z, 3.42, 1.47, 9.48)
-  b.add('ball', navy, x, y + 0.7, z, 2.41, 1.52, 4.58)
-  b.add('ball', 0x7fe2f2, x, y + 0.79, z - 0.45 * side, 2.36, 1.34, 3.6)
-  b.add('ball', white, x, y + 1.32, z, 2.21, 0.35, 3.5)
-  b.add('pole', ink, x, y + 1.73, z + 1.1 * side, 0.08, 1.06, 0.08)
-  b.add('cube', orange, x, y + 2, z + 1.62 * side, 0.08, 0.47, 1.02, 0, Math.sin(t * 6) * 0.13)
-  for (const dx of sides) {
-    for (let j = 0; j < 13; j++) {
-      const u = j + ((t * 4) % 1)
-      b.add('ball', foam, x + dx * (1.4 + 0.31 * u), 0.14, z + side * u, 0.78, 0.23, 2.1, 0, dx * side * 0.38)
-    }
-    b.add('pole', navy, g.x + dx * g.w, g.y, -g.s, 0.19, 2 * g.h, 0.19)
-    for (let j = 0; j < 10; j++)
-      for (let i = 0; i < 2; i++)
-        b.add(
-          'cube',
-          (i + j) % 2 ? ink : white,
-          g.x + dx * (g.w + 0.46 + i * 0.9),
-          g.y + (j - 4.5) * 1.2,
-          -g.s,
-          0.92,
-          1.21,
-          0.155,
-        )
-  }
-}
 function picture(b: Shapes, g: Gate, t: number) {
   const { x, y, s, w, h } = g
-  const wedding = s === 681 || s === 4320
-  const accent = wedding
-    ? pink
-    : g.chapter === 12
-      ? red
-      : g.chapter === 10
-        ? teal
-        : g.chapter === 11
-          ? orange
-          : blue
-  // The wedding has floral posts and heart balloons, the last portrait
-  // gets two red cartons. The centre of the physical shot stays clear.
-  if (wedding) {
+  const accent = pink
+  {
     for (const dx of sides) {
       const xx = x + dx * (w + 0.38),
         yy = y + h + 0.66
@@ -545,27 +417,6 @@ function picture(b: Shapes, g: Gate, t: number) {
       b.add('halo', lemon, x + dx * 2.94, y + h + 0.61, -s + 0.25, 2.17, 2.17, 2, 0, dx * 0.2)
     }
   }
-  if (g.chapter === 12)
-    for (const dx of sides) {
-      const xx = x + dx * (w + 0.41),
-        yy = y + h + 0.88
-      b.add('cube', red, xx, yy, -s, 2.37, 2.26, 1.44)
-      b.add('cube', lemon, xx, yy, -s + 0.72, 1.8, 0.43, 0.09)
-      for (let j = -2; j <= 2; j++)
-        b.add(
-          'cube',
-          lemon,
-          xx + j * 0.48,
-          yy + 1.24,
-          -s,
-          0.37,
-          1.93 + Math.sin(j + 1) * 0.57,
-          0.43,
-          0,
-          0,
-          -j * 0.17,
-        )
-    }
   // Suspended studio lights on the border of a striped picture frame.
   for (const side of sides) {
     const xx = x + side * (w + 0.34)
@@ -575,7 +426,6 @@ function picture(b: Shapes, g: Gate, t: number) {
       b.add('cube', j % 2 ? accent : lemon, xx, y + ((j - 5.5) * h) / 6, -s + 0.146, 0.54, h / 6 - 0.03, 0.06)
       b.add('ball', lemon, x + (w * (j - 5.5)) / 6, y + side * (h + 0.31), -s + 0.17, 0.32)
     }
-    if (!wedding && g.chapter !== 12) b.add('ball', accent, xx, y + h + 1.57, -s, 1.8, 2.14, 1.83)
     ribbon(b, xx, y - h - 0.5, -s, t, accent, 4)
   }
   b.add('cube', ink, x, y + h + 0.55, -s, 4.2, 2.39, 1.63)
@@ -589,41 +439,15 @@ function slipstream(b: Shapes, g: Gate, t: number) {
   for (let i = 0; i < 14; i++) {
     const x = g.x + Math.sin(i * 2.47) * g.w * 0.78,
       y = g.y - 20 + ((i * 3 + t * 4) % 45),
-      z = -g.s + (i % 7) * 9
+      z = -g.start! - i * 23
     for (const side of sides) b.beam(0x5cffe5, x, y, z, x + side * 1.58, y - 1.44, z, 0.2, 'cube')
   }
 }
 
 function snooze(b: Shapes, g: Gate, t: number, awake: boolean) {
-  const hikers = g.chapter === 10
   for (const side of sides) {
     const { x, y, z } = sleeper(g, side, point)
-    if (hikers) {
-      // Two canvas tents, with a traveller poking out of the door.
-      for (const n of sides)
-        b.add(
-          'cube',
-          n > 0 ? orange : lemon,
-          x + n * 0.78,
-          y + 0.85,
-          z - 0.66,
-          2.4,
-          0.112,
-          3.35,
-          0,
-          0,
-          -n * 0.84,
-        )
-      b.add('cone', navy, x, y + 0.78, z + 0.49, 3.06, 1.83, 1.03)
-      b.add('ball', teal, x, y + 0.33, z + 0.91, 1.51, 0.77, 1.64)
-      b.add('ball', white, x, y + 0.51, z + 1.54, 0.96, 0.54, 0.58)
-      const head = y + (awake ? 1.39 : 0.85)
-      b.add('ball', 0xc87746, x, head, z + 1.37, 0.74, 0.73, 0.75)
-      b.add('ball', red, x, head + 0.24, z + 1.34, 0.87, 0.58, 0.86)
-      b.add('ball', white, x + 0.16, head + 0.55, z + 1.3, 0.28)
-      for (const n of sides)
-        b.add('ball', ink, x + 0.143 * n, head, z + 1.72, 0.09, awake ? 0.138 : 0.021, 0.07)
-    } else seal(b, x, y + 1.27, z, t, awake)
+    seal(b, x, y + 1.27, z, t, awake)
     if (awake) {
       b.add('ball', red, x, y + 2.51, z, 0.26)
       b.add('cube', red, x, y + 3.24, z, 0.26, 0.94, 0.22, 0, 0, -0.14)
@@ -631,7 +455,7 @@ function snooze(b: Shapes, g: Gate, t: number, awake: boolean) {
       for (let j = 0; j < 3; j++) {
         const u = (t * 0.45 + 0.33 * j) % 1,
           dx = x + 1.53 * u,
-          dy = y + (hikers ? 1.78 : 2.5) + 2.05 * u,
+          dy = y + 2.5 + 2.05 * u,
           d = 0.195 + 0.15 * u
         b.beam(white, dx - d, dy + d, z, dx + d, dy + d, z, 0.087)
         b.beam(white, dx - d, dy - d, z, dx + d, dy + d, z, 0.087)
@@ -642,6 +466,7 @@ function snooze(b: Shapes, g: Gate, t: number, awake: boolean) {
 const permanent = course.filter((g) => g.kind === 'cat' || g.kind === 'quiet')
 export function tricks(b: Shapes, p: V, t: number, game: Game) {
   const { index, tricks: r } = game
+  arena(b, p, t, game)
   const since = game.time - r.clearedAt
   for (const g of permanent) {
     if (Math.abs(-p.z - g.s) > 260) continue
@@ -650,44 +475,51 @@ export function tricks(b: Shapes, p: V, t: number, game: Game) {
   }
   for (let i = Math.max(0, index - 1); i < Math.min(course.length, index + 3); i++) {
     const g = course[i]
-    const { kind: k, s, x, y } = g
+    const { kind: k, s } = g
     const active = index === i
-    if (Math.abs(-p.z - s) > 260 && !(active && k === 'drone')) continue
+    if (-p.z < (g.start ?? s) - 260 || -p.z > s + 260) {
+      if (!active || k !== 'drone') continue
+    }
     const age = i === index - 1 ? since : -1
-    if (age > 3) continue
+    if (age > 3 && k !== 'parade') continue
+    stunts(b, g, t, game, active, age)
     if (k === 'kite') kite(b, g, t)
     if (k === 'pop') {
       partyWall(b, g, t, age)
       if (age >= 0 && age < 1.31) confetti(b, r.clearedPoint, age)
     }
 
-    if (k === 'deliver') dropZone(b, g, t, age >= 0 ? r.lastCargo : r.cargo, age)
     if (k === 'drone' && i <= index && game.phase === 'flying') drone(b, g, t, game, age)
     if (k === 'photo') picture(b, g, t)
-    if ((cargoKind(k) || k === 'bell') && age < 0) pickup(b, g, t)
-    if (k === 'skim') seaLife(b, g, t)
-    if (k === 'flock') company(b, g, t, -s + clamp(s + p.z - 9, -6, 41))
-    if (k === 'sprint' && i <= index) boat(b, g, t, game, age)
+    if (k === 'bell' && age < 0) pickup(b, g, t)
+    if (k === 'skim') seaLife(b, g, t, clamp(-p.z, g.start! - 60, s))
+    if (k === 'flock')
+      company(
+        b,
+        g,
+        t,
+        -clamp(-p.z + 19, g.start!, s),
+        active ? 1 + Math.floor(r.progress / 5) : age >= 0 ? 5 : 1,
+      )
     if (k === 'lift') slipstream(b, g, t)
-    if ((k === 'skim' || k === 'quiet' || k === 'flock') && active) {
-      for (let j = 0; j < 6; j++)
-        for (const sign of sides) {
-          const z = -s + j * 7 * (game.bird.v.z < 0 ? 1 : -1)
-          const xx = x + sign * g.w
-          b.beam(lemon, xx, y - 1.7, z, xx, y + 1.7, z, 0.23)
-          b.add('ball', white, xx, y + 1.7, z, 0.43)
+    if (k === 'parade') {
+      for (let j = 0; j < 15; j++) {
+        const z = -g.start! - j * 30
+        for (const side of sides) {
+          const up = ease(0, 0.5, game.time - r.waveAt) * ease(2.6, 0.7, game.time - r.waveAt)
+          const jump = up * (active && r.progress % 2 === 1 ? -side : side)
+          const y = g.y - 4 + Math.sin(t + j) + jump * 9
+          const x = g.x + side * 24
+          duck(b, x, y, z, 6)
+          b.beam(white, x, y - 2, z, x, 0, z, 0.07)
+          if (jump > 0.4) b.add('halo', lemon, x, y + 7, z, 6, 6, 5, 1.57)
         }
+      }
     }
   }
   if (r.drop.flying) {
     r.drop.at(r.drop.elapsed, point)
-    if (r.cargo) parcel(b, r.cargo, point, t, 0.42)
-    else {
-      for (let i = 0; i < 4; i++)
-        b.add('ball', white, point.x + 0.046 * Math.sin(i), point.y + 0.114 * i, point.z, 0.24 - i * 0.042)
-    }
-  } else if (r.cargo) {
-    game.bird.place(point.set(0, -0.16, 0.23))
-    parcel(b, r.cargo, point, t, 0.18)
+    for (let i = 0; i < 4; i++)
+      b.add('ball', white, point.x + 0.046 * Math.sin(i), point.y + 0.114 * i, point.z, 0.24 - i * 0.042)
   }
 }

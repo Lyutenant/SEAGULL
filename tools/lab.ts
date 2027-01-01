@@ -81,7 +81,7 @@ export function trial(
   const pass = mode === 'soar' || mode === 'flat'
   const f = new Flight(pass ? wind : calm)
   if (pass) {
-    const p = new V(shore(4670) - 24, 25, -4670)
+    const p = new V(shore(3210) - 24, 25, -3210)
     const a = wind.sample(p, 0, new V())
     f.launch(p, new V(-1.7, -0.85, -11.38).add(a), new Q().setFromAxisAngle(new V(0, 1, 0), 0.148))
   }
