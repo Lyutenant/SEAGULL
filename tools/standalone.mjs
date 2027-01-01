@@ -10,7 +10,7 @@ const sound = Object.fromEntries(
     .sort()
     .map((file) => [file.slice(0, -4), readFileSync('public/sound/' + file, 'base64')]),
 )
-assert.equal(Object.keys(sound).length, 18)
+assert.equal(Object.keys(sound).length, 24)
 const { output } = await build({
   configFile: false,
   mode: 'standalone',

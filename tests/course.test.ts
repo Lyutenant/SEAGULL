@@ -7,6 +7,7 @@ import { course, snack, beachCount } from '../src/sim/course'
 import { Clock, V, DT } from '../src/sim/common'
 import { levels } from '../src/audio'
 import { dispatch, pacing, run } from '../tools/replay'
+import { longestStrokeSequence } from '../tools/pacing'
 import { recorded, stopAt } from '../tools/lesson'
 await R.init()
 test('safe perch, held stroke has one onset, a fatal impact can be skipped and reset', () => {
@@ -170,7 +171,7 @@ test('seed 73 from nest to exit, including a second branch that crashes after de
   assert.equal(s.index, course.length)
   assert.equal(s.splits.length, course.length)
   assert.equal(new Set(course.map((c) => c.chapter)).size, 12)
-  assert.ok(s.distance > 15000 && s.distance < 25000 && s.time > 1200 && s.time < 2100)
+  assert.ok(s.distance > 8200 && s.distance < 9500 && s.time > 570 && s.time < 630)
   assert.ok(changes.every(([tick, m], i) => tick > (changes[i - 1]?.[0] ?? -1) && m >= 0 && m < 128))
   const after = s.splits.at(-2)! + 16
   const branch = changes.filter(([tick]) => tick < after)
@@ -280,12 +281,38 @@ test('the archived input file finishes from the nest without pilot decisions', (
     127,
   )
   assert.ok(!flight.summary.events.includes('miss'))
-  const { splits } = flight.summary
+  const { splits, peak, descent, pullout } = flight.summary
+  assert.ok(peak >= 1000 && peak < 1100)
+  assert.ok(descent > 35 && descent < 55)
+  assert.ok(pullout > 0 && pullout < 100)
+  const dive = course.findIndex((m) => m.kind === 'dive')
+  const reverse = splits[dive - 1] + 1
+  const branch = flight.changes.filter(([tick]) => tick < reverse)
+  branch.push([reverse, Key.S])
+  const crash = run('miss-pullout', branch).summary
+  assert.equal(crash.phase, 'impact')
+  assert.equal(crash.fries, 1)
+  assert.equal(crash.index, dive)
+  assert.match(crash.cause, /Water/)
   const { times, longest, median, under15 } = pacing(splits)
   assert.equal(times[0], splits[0] * DT)
-  assert.ok(longest < 18)
-  assert.ok(median < 11)
-  assert.ok(under15 >= splits.length - 1)
+  // Include even the approach to single moving contacts. The pilot should
+  // be doing the next trick within seconds, including getting into position.
+  const approach = flight.summary.approaches
+  assert.equal(approach.length, course.length)
+  for (const [i, gap] of approach.entries()) {
+    assert.ok(gap.seconds < 14, course[i].name)
+    assert.ok(gap.metres < 165, course[i].name)
+    assert.ok(gap.strokes < 23, course[i].name)
+  }
+  assert.ok(approach.filter((a) => a.seconds < 10).length >= course.length * 0.8)
+  assert.ok(approach[course.findIndex((m) => m.kind === 'charge')].seconds < 8)
+  const sequence = longestStrokeSequence(flight.changes)
+  assert.ok(sequence.seconds <= 10 && sequence.strokes <= 21)
+  assert.ok(longest < 43)
+  assert.ok(median > 8 && median < 15)
+  assert.ok(under15 >= splits.length * 0.6)
+  assert.ok(flight.summary.time > 585 && flight.summary.time < 615)
 })
 test('a tip brush leaves the gull flying, a deeper strike ends the run, and the material is identified', () => {
   const b = run('brush').summary

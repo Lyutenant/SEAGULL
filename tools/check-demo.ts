@@ -59,14 +59,206 @@ try {
   }
   const unit = page.locator('#unit')
   await page.goto(file, { waitUntil: 'commit' })
-  await page.waitForURL(/inspect.*seed=73.*lesson=opening/)
-  await page.waitForFunction(() => window.flightStatus?.().ready === 18, undefined, {
+  await page.waitForURL(/inspect.*seed=73.*lesson=course/)
+  await page.waitForFunction(() => window.flightStatus?.().ready === 24, undefined, {
     polling: 20,
     timeout: 12000,
   })
   await tick(2)
-  assert.equal(await unit.inputValue(), 'opening')
+  assert.equal(await unit.inputValue(), 'course')
   await shot('start')
+  // Direct lesson previews replay every prior key from the nest. Inspect all
+  // three phases in the moving HUD, pause mid-flight and then resume the tape.
+  const reviews: { id: string; start: number; end: number; target: number }[] = await page.evaluate(
+    () => JSON.parse(document.getElementById('practice-data')!.textContent!).reviews,
+  )
+  assert.deepEqual(
+    reviews.map((r) => r.id),
+    course.map((m) => m.kind),
+  )
+  const seek = async (id: string) => {
+    const review = reviews.find((r) => r.id === id)!
+    let state = await tick(1)
+    for (let j = 0; j < 350 && state.tick < review.start; j++) state = await tick(1)
+    assert.equal(state.goal, review.target - 1)
+    assert.equal(state.tick, review.start)
+    assert.equal(state.paused, false)
+    assert.equal(await unit.inputValue(), id)
+    await tick(2)
+    assert.ok(await page.locator('#lead-in').isHidden())
+    return review
+  }
+  await click('shortcut')
+  const ride = await seek('coaster')
+  const phase = async (at: number, which: string, detail: RegExp) => {
+    const state = await tick(ride.start + at - (await tick(0)).tick)
+    assert.equal(state.goal, ride.target - 1)
+    assert.equal(await page.locator('#ride').getAttribute('data-phase'), which)
+    assert.match(await page.locator('#detail').innerText(), detail)
+    assert.ok(await page.locator('#hint').isVisible())
+    await shot('coaster-' + which)
+  }
+  await phase(450, 'climb', /Climb to 22/)
+  const before = (await tick(0)).tick
+  await click('rate')
+  const half = await tick(120)
+  assert.ok(Math.abs(half.tick - before - 60) <= 1)
+  assert.equal(await page.locator('#rate').getAttribute('aria-pressed'), 'true')
+  await click('rate')
+  assert.ok(Math.abs((await tick(120)).tick - half.tick - 120) <= 1)
+  await page.keyboard.press('h')
+  assert.ok((await tick(3)).paused)
+  assert.match(await page.locator('#briefing').innerText(), /22 m.*pier.*16 m/s)
+  await shot('brief')
+  await page.keyboard.press('h')
+  await tick(1)
+  await phase(2100, 'hold', /Stay at 22 m or higher/)
+  await phase(3350, 'down', /Dip to 16/)
+  const complete = await tick(ride.end + 12 - (await tick(0)).tick)
+  assert.equal(complete.goal, ride.target)
+  assert.ok(complete.paused)
+  assert.equal(await page.locator('#headline').innerText(), course[ride.target - 1].reward)
+  await shot('coaster-end')
+  // A rehearsal must hand off at the original approach. Check the inherited
+  // Space press is cleared, fly without the tape, and repeat from the nest.
+  const tryTrick = async (review: (typeof reviews)[number]) => {
+    await click('practice')
+    let state = await tick(1)
+    for (let j = 0; j < 350 && !state.paused; j++) state = await tick(2)
+    assert.ok(state.paused)
+    assert.equal(state.goal, review.target - 1)
+    assert.equal(state.tick, review.start)
+    assert.equal(state.mask, 0)
+    assert.equal(await page.locator('#title').innerText(), 'Your turn')
+    assert.equal(await page.locator('#guide-task').innerText(), course[review.target - 1].name)
+    assert.equal((await tick(50)).tick, review.start)
+    await shot('practice-' + review.id)
+    await click('resume')
+    await tick(1)
+    assert.ok(await page.locator('#rate').isHidden())
+  }
+  await tryTrick(ride)
+  await page.keyboard.down('d')
+  assert.equal((await tick(18)).mask, 2)
+  await page.keyboard.up('d')
+  assert.equal((await tick(50)).mask, 0)
+  await shot('practice-flying')
+  await page.keyboard.press('r')
+  assert.equal((await tick(1)).phase, 'nest')
+  assert.equal(await unit.inputValue(), 'coaster')
+  await tryTrick(ride)
+  // Drive only the ordinary keyboard path, as a person following the example
+  // would. At the end of this one trick the rehearsal must stop.
+  const lesson = await page.evaluate(
+    () =>
+      JSON.parse(document.getElementById('practice-data')!.textContent!).runs[0].tape as [number, number][],
+  )
+  const keys = ['a', 'd', 'j', 'k', 'w', 's', 'Space']
+  const earnTrick = async (review: (typeof reviews)[number]) => {
+    let mask = 0,
+      time = review.start
+    const finish = reviews[review.target]?.start ?? review.end
+    const initial = lesson.filter(([t]) => t <= time).at(-1)![1]
+    for (const [at, target] of [
+      [time, initial],
+      ...lesson.filter(([t]) => t > time && t < finish),
+      [finish, 0],
+    ]) {
+      const flying = await tick(at - time)
+      assert.equal(flying.tick, at)
+      for (const [i, code] of keys.entries()) {
+        if ((mask ^ target) & (1 << i)) {
+          if (target & (1 << i)) await page.keyboard.down(code)
+          else await page.keyboard.up(code)
+        }
+      }
+      mask = target
+      time = at
+    }
+    const earned = await tick(240)
+    assert.equal(earned.goal, review.target)
+    assert.ok(earned.paused || earned.phase === 'won')
+    assert.equal(earned.tick, finish)
+    assert.match(await page.locator('#eyebrow').innerText(), /Practice complete/i)
+    assert.equal(await page.locator('#headline').innerText(), course[review.target - 1].reward)
+    assert.ok(await page.locator('#result').isHidden())
+  }
+  await earnTrick(ride)
+  await shot('practice-success')
+  await click('shortcut')
+  await seek('sneeze')
+  await click('exit')
+  await tick(1)
+  await unit.selectOption('race', { force: true })
+  await click('watch')
+  const race = await seek('race')
+  const racing = await tick(1390)
+  assert.equal(racing.goal, race.target - 1)
+  assert.ok(await page.locator('#boost').isVisible())
+  await shot('race')
+  await click('exit')
+  await tick(1)
+  await unit.selectOption('course', { force: true })
+  await tick(1)
+  console.log('Reviewed the coaster, guide, whale and race independently from the nest.')
+  // Check the two boundaries as well. A crash in a rehearsal returns to
+  // that lesson and a successful final trick counts only as practice.
+  await unit.selectOption(reviews[0].id, { force: true })
+  await tryTrick(reviews[0])
+  await page.keyboard.down('Space')
+  assert.equal((await tick(1080)).phase, 'lost')
+  await page.keyboard.up('Space')
+  assert.match(await page.locator('#result').innerText(), /return to the lesson/)
+  await page.keyboard.press('r')
+  assert.equal((await tick(1)).phase, 'nest')
+  assert.equal(await unit.inputValue(), reviews[0].id)
+  const drills = process.argv.includes('drills') ? reviews : [reviews[0], reviews.at(-1)!]
+  for (const review of drills) {
+    if (review === ride) continue
+    await unit.selectOption(review.id, { force: true })
+    await tryTrick(review)
+    await earnTrick(review)
+    console.log('Practice', review.target, review.id)
+  }
+  await unit.selectOption('course', { force: true })
+  await tick(1)
+  if (process.argv.includes('tricks')) {
+    // Each standalone clip begins on the exact success tick of the preceding
+    // objective. Check the live hints and guide for every selectable trick.
+    for (const [i, review] of reviews.entries()) {
+      const goal = course[i]
+      await unit.selectOption(review.id, { force: true })
+      assert.equal(await page.locator('#headline').innerText(), goal.name)
+      const intro = await page.locator('#description').innerText()
+      assert.doesNotMatch(intro, /undefined|NaN|[{}]/)
+      await click('watch')
+      await seek(review.id)
+      const state = await tick(Math.floor((review.end - review.start) / 2))
+      assert.equal(state.goal, i, goal.name)
+      assert.equal(await page.locator('#task').innerText(), goal.name)
+      assert.ok((await page.locator('#detail').innerText()).length > 4)
+      await page.keyboard.press('h')
+      assert.ok((await tick(5)).paused)
+      assert.equal(await page.locator('#guide-task').innerText(), goal.name)
+      assert.equal(await page.locator('#briefing').innerText(), intro)
+      await page.keyboard.press('h')
+      await tick(1)
+      const done = await tick(review.end + 12 - state.tick)
+      assert.equal(done.goal, i + 1, goal.name)
+      if (review.target === course.length) {
+        assert.equal(done.phase, 'won')
+        assert.ok(await page.locator('#result').isVisible())
+        await page.keyboard.press('r')
+        await tick(1)
+      } else {
+        assert.ok(done.paused)
+        assert.equal(await page.locator('#headline').innerText(), goal.reward)
+      }
+      console.log('Trick', i + 1, review.id, done.tick)
+    }
+    await unit.selectOption('course', { force: true })
+    await tick(1)
+  }
   const lessons = [
     ['opening', stopAt.lesson, beachCount + 1],
     ['climb', stopAt.climb, 0],
@@ -82,7 +274,7 @@ try {
       await unit.selectOption(id, { force: true })
       await tick(1)
     }
-    await click(id === 'course' ? 'long' : 'watch')
+    await click(id === 'opening' || id === 'course' ? 'long' : 'watch')
     await tick(1)
     assert.equal(await unit.inputValue(), id)
     const start = await tick(8)
@@ -140,7 +332,11 @@ try {
     if (id === 'course') {
       assert.equal(state.phase, 'won')
       assert.ok(Math.abs(state.distance - recorded.distance) < 0.01)
-      assert.match(await page.locator('#result').innerText(), /140 \/ 140 tasks/)
+      assert.ok(
+        (await page.locator('#result').innerText()).includes(
+          course.length + ' / ' + course.length + ' tasks',
+        ),
+      )
     } else {
       assert.equal(state.phase, 'flying')
       assert.ok(state.paused)

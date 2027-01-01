@@ -3,29 +3,16 @@ import { V, clamp, ease } from '../sim/common'
 import { course, landingHeight, type Gate } from '../sim/course'
 import type { Game } from '../sim/game'
 import type { Pose } from '../sim/flight'
-import { nearLane, chaseDepth, sleeper, speedboat } from '../sim/tricks'
-import { raceLead } from './navigation'
+import { nearLane, chaseDepth, sleeper, gooseDistance } from '../sim/tricks'
+import { gooseHeight } from './arena'
+import { raceLead } from './coach'
+import { squidAt } from './stunts'
+import { captainAt, pinsAt } from '../sim/stunts'
 
 const look = new V(),
   dir = new V(),
   side = new V()
-const labels = new Map<number, string>([
-  [681, 'Just married'],
-  [2310, 'Club portrait'],
-  [4320, 'Honeymoon'],
-  [5690, 'Wish you were here'],
-  [7645, 'Rare sighting'],
-  [8370, 'Wildlife special'],
-  [10490, 'Trail buddy'],
-  [11695, 'Local wildlife'],
-  [12570, 'Proof of life'],
-  [14215, 'In the spotlight'],
-  [15705, 'Sunset selfie'],
-  [16505, 'Most wanted'],
-])
-function photoName(g: Gate) {
-  return labels.get(g.s) ?? 'Photo finish'
-}
+const photoName = 'Just married'
 
 // A second lens on the actual playfield. Never moves the chase camera or
 // runs another simulation. A scissor keeps the extra pass small on Retina.
@@ -64,7 +51,7 @@ export class Cameo {
     ctx.drawImage(renderer.domElement, x * dpr, y * dpr, w * dpr, h * dpr, 0, 0, canvas.width, canvas.height)
     const card = document.createElement('figure')
     const caption = document.createElement('figcaption')
-    caption.textContent = key === 'cat' ? 'Beach incident' : key === 'drone' ? 'Lost signal' : photoName(mark)
+    caption.textContent = key === 'cat' ? 'Beach incident' : key === 'drone' ? 'Lost signal' : photoName
     card.append(canvas, caption)
     this.cards.set(key, card)
     this.album.replaceChildren(...this.cards.values())
@@ -84,37 +71,64 @@ export class Cameo {
     const goal = g.goal
     const toGo = goal.s + p.p.z
     this.active = r.drop.flying
-    if (goal.kind === 'sprint' && r.racing) {
+    if (goal.kind === 'race' && r.racing) {
       this.active = true
-      const elapsed = g.time - r.raceTime
-      speedboat(goal, r.racing, elapsed, look)
-      cam.position.copy(look).add(dir.set(-9 * r.racing, 5.6, -8 * r.racing))
+      const z = -goal.start! - gooseDistance(g.time - r.raceTime)
+      look.set(goal.x - 2, gooseHeight(g.time - r.raceTime), z + 1)
+      cam.position.copy(look).add(dir.set(5.8, 2.4, -9.4))
       cam.lookAt(look)
       return raceLead(g)
     }
+    if (goal.kind === 'hat' && r.boatAt >= 0 && nearLane(goal, p.p)) {
+      this.active = true
+      look.set(goal.x, 7, -captainAt(g.time - r.boatAt, r.boatStart))
+      cam.position.copy(look).add(dir.set(-4, 3.2, 9.4))
+      cam.lookAt(look)
+      return 'Captain cam'
+    }
+    const jump = course[g.index - 1]?.kind === 'ski' && age < 2
+    if ((goal.kind === 'ski' && -p.p.z > goal.start! - 22 && nearLane(goal, p.p)) || jump) {
+      this.active = !jump
+      squidAt(p.p, look)
+      look.y += 1 + (jump ? Math.max(0, age * (11 - 4.9 * age)) : 0)
+      cam.position.copy(look).add(dir.set(6.1, 2, -11.2))
+      cam.lookAt(look)
+      return jump ? 'No hands!' : 'Tow cam'
+    }
+    const strike = course[g.index - 1]?.kind === 'bowl' && age < 2
+    if ((goal.kind === 'bowl' && pinsAt + p.p.z < 52 && nearLane(goal, p.p)) || strike) {
+      this.active = !strike
+      const pins = strike ? course[g.index - 1] : goal
+      look.set(pins.x, pins.y - 4 + (strike ? age * 6 : 0), -pinsAt - 6)
+      cam.position.copy(look).add(dir.set(16, 10, 28))
+      cam.lookAt(look)
+      return strike ? 'Strike!' : 'Pin cam'
+    }
     const hush =
-      goal.kind === 'quiet' && nearLane(goal, p.p) && Math.abs(toGo) < 36 && (p.p.z + goal.s) * g.bird.v.z < 0
+      goal.kind === 'quiet' &&
+      nearLane(goal, p.p) &&
+      Math.abs(toGo) < 205 &&
+      (p.p.z + goal.s) * g.bird.v.z < 0
     const awake = goal.kind === 'quiet' && g.time - r.disturbedAt < 2.2
     if (hush || awake) {
       this.active = true
       sleeper(goal, -1, look)
       cam.position.copy(look).add(dir.set(1.74, 2.5, 6.38))
-      look.y += goal.chapter === 10 ? 1.5 : 2.12
+      look.y += 2.12
       cam.lookAt(look)
-      return awake ? 'Wide awake!' : goal.chapter === 10 ? 'Do not disturb' : 'Seal cam'
+      return awake ? 'Wide awake!' : 'Seal cam'
     }
     const mark = r.drop.flying ? g.goal : course[g.index - 1]
     if (!mark || (!r.drop.flying && age > 2.02)) return ''
     const { kind, x, s, y } = mark
-    if (kind === 'cat' || kind === 'deliver') {
-      const cat = kind === 'cat',
-        leading = r.drop.flying
+    if (kind === 'cat') {
+      const leading = r.drop.flying
       const end = landingHeight(mark)
       const height = leading ? Math.min(5, r.drop.at(r.drop.elapsed, look).y - end) : 0
-      const back = cat ? 3.5 + 0.65 * height : 8.9
+      const back = 3.5 + 0.65 * height
       cam.position.set(x + back * 0.51, end + back * 0.49 + 0.23 * height, -s + back)
       cam.lookAt(x, end + 0.26 + height * 0.3, -s)
-      return leading ? 'Incoming' : cat ? 'Beach cam' : 'Delivery'
+      return leading ? 'Incoming' : 'Beach cam'
     }
     if (kind === 'drone') {
       look.set(
@@ -126,16 +140,13 @@ export class Cameo {
       cam.lookAt(look)
       return 'Drone down'
     }
-    if (kind === 'photo' || kind === 'duck' || kind === 'socks' || kind === 'fish') {
+    if (kind === 'photo') {
       dir.copy(g.bird.v).normalize()
       side.set(-dir.z, 0, dir.x).normalize()
-      cam.position
-        .copy(p.p)
-        .addScaledVector(dir, kind === 'photo' ? 2.14 : 0.51)
-        .addScaledVector(side, kind === 'photo' ? 0.52 : 1.37)
-      cam.position.y += kind === 'photo' ? 0.33 : -0.42
+      cam.position.copy(p.p).addScaledVector(dir, 2.14).addScaledVector(side, 0.52)
+      cam.position.y += 0.33
       cam.lookAt(p.p)
-      return kind === 'photo' ? photoName(mark) : 'In transit'
+      return photoName
     }
     return ''
   }

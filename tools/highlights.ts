@@ -7,7 +7,7 @@ import { once } from 'node:events'
 import { existsSync, readFileSync, writeFileSync, unlinkSync, renameSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
-import { course } from '../src/sim/course'
+import { course, type Trick } from '../src/sim/course'
 import { attach } from './playback'
 import type { run } from './replay'
 
@@ -19,49 +19,74 @@ assert.deepEqual(changes, JSON.parse(readFileSync('tests/seed73.keys.json', 'utf
 const fps = 30,
   step = 120 / fps,
   end = Math.round(summary.time * 120)
-const raw = '.local/highlights-picture.mp4',
+const focus = process.argv.slice(2).find((arg) => arg !== 'list' && arg !== 'mux')
+const solo = focus === undefined ? -1 : course.findIndex((g) => g.kind === focus)
+if (focus !== undefined) assert.ok(solo >= 0, 'Choose a trick by its kind in src/sim/course.ts')
+const stem = focus ?? 'tricks'
+const raw = '.local/' + stem + '-picture.mp4',
   audio = '.local/recorded-mix.webm'
-const output = '.local/Seagull-highlights.mp4',
-  metadata = '.local/highlights.chapters'
-const pending = '.local/highlights-mixed.mp4'
+const output = '.local/Seagull-' + stem + '.mp4',
+  metadata = '.local/' + stem + '.chapters'
+const pending = '.local/' + stem + '-mixed.mp4'
 const report = '.local/endurance-recorded-result.json'
 const seconds = (n: number) => Math.round(n * fps)
-const clip = (s: number, before: number, after: number, title?: string) => {
-  const i = course.findIndex((mark) => mark.s === s)
+const clip = (kind: Trick, before: number, after: number, title?: string) => {
+  const i = course.findIndex((mark) => mark.kind === kind)
   assert.ok(i >= 0)
   const start = Math.max(0, summary.splits[i] - seconds(before) * step)
   const frames = Math.ceil((summary.splits[i] - start) / step) + seconds(after)
   return { title: title ?? course[i].name, start, frames, goal: i + 1 }
 }
-const shots = [
-  clip(68, 7, 0.6),
-  clip(153, 2.17, 1.21),
-  clip(234, 2, 0.52),
-  clip(316, 2.9, 1.8),
-  clip(414, 2.7, 1.59),
-  clip(555, 4.2, 1.85),
-  clip(681, 2.55, 1.33),
-  clip(805, 1.94, 1.21),
-  clip(929, 2.05, 1.3),
-  clip(1290, 3.3, 0.77, 'Prize balloons at the Ferris wheel'),
-  // Shoot the approach while the roller coaster is still in frame.
-  clip(1410, 6.56, -2.32, 'Over the roller coaster'),
-  clip(1785, 3.1, 0.52),
-  clip(1915, 2.33, 1.3),
-  clip(2390, 1.94, 1.27, 'Between the masts'),
-  clip(3060, 2.25, 1.52),
-  clip(4580, 4.05, 0.36),
-  // The flock and bell runs frame the landmarks before they pass overhead,
-  // under the gull or out of sight to the side of the chase camera.
-  clip(6300, 4.89, 0.58, 'In formation at the bridge'),
-  clip(9625, 3.08, 1, 'Summit bell over the sea arch'),
-  clip(11075, 3.13, 0.48),
-  clip(13900, 3.74, 0.96, 'Lighthouse warning bell'),
-  clip(14705, 2.52, 0.27),
-  clip(16755, 16.64, 2.17, 'The terrace, the theft and the escape'),
+const reel = [
+  clip('kite', 7, 0.6),
+  clip('pop', 2.17, 1.2),
+  clip('gap', 2, 0.5),
+  clip('cat', 2.9, 1.8),
+  clip('food', 2.7, 1.5),
+  clip('drone', 4.2, 1.85),
+  clip('photo', 2.55, 1.3),
+  clip('veil', 2.75, 0.8),
+  clip('skim', 3.8, 0.6),
+  clip('volley', 3, 1.2),
+  clip('bell', 3.4, 0.78),
+  clip('coaster', 31.6, 0.85),
+  clip('sneeze', 7, 0.85),
+  clip('quiet', 3.1, 0.65),
+  clip('hat', 3.5, 1.2),
+  clip('ski', 3.2, 0.8),
+  clip('slalom', 8.6, 0.3),
+  clip('flock', 4, 0.6),
+  clip('toast', 6.5, 0.65),
+  clip('lift', 4.1, 0.6),
+  clip('egg', 3, 0.7),
+  clip('speed', 2.6, 0.85),
+  clip('bridge', 5.5, 0.3),
+  clip('pelican', 4.1, 0.7),
+  clip('parade', 5.5, 1.4),
+  clip('bowl', 3.5, 1.2),
+  clip('owl', 3.2, 1),
+  clip('pig', 4.5, 0.9),
+  clip('charge', 3, 2),
+  clip('rocket', 21, -16, 'Drop the first tank'),
+  clip('rocket', 5, 3),
+  clip('dive', 18.4, -14.1, 'Pop the kettle lid'),
+  clip('dive', 8, 0.6),
+  clip('judges', 4.1, 1),
+  clip('crown', 4.8, 1.5),
+  clip('bow', 3, 0.6),
+  clip('race', 27, -17),
+  clip('order', 3.6, 1),
+  clip('dessert', 7.8, 1.2),
+  clip('escape', 4, 2),
 ]
-assert.equal(new Set(shots.map((s) => course[s.goal - 1].kind)).size, new Set(course.map((g) => g.kind)).size)
-assert.equal(new Set(shots.map((s) => course[s.goal - 1].chapter)).size, 12)
+assert.equal(new Set(reel.map((s) => course[s.goal - 1].kind)).size, new Set(course.map((g) => g.kind)).size)
+assert.equal(new Set(reel.map((s) => course[s.goal - 1].chapter)).size, 12)
+// A lesson clip keeps the complete setup and payoff in one continuous shot.
+// Its lead-in always follows the original tape from the nest.
+const shots =
+  solo < 0
+    ? reel
+    : [clip(course[solo].kind, (summary.splits[solo] - (summary.splits[solo - 1] ?? 0)) / 120 + 1.1, 1.9)]
 let total = 0,
   prior = -1
 const tags = [
@@ -129,7 +154,7 @@ async function capture() {
     page.on('pageerror', (e) => errors.push(e.message))
     await attach(page, changes)
     await page.goto(pathToFileURL('Seagull.html').href + '?inspect&seed=73')
-    await page.waitForFunction(() => window.flightStatus?.().ready === 18, undefined, { polling: 50 })
+    await page.waitForFunction(() => window.flightStatus?.().ready === 24, undefined, { polling: 50 })
     await page.mouse.click(10, 10)
     // Discard the real loading interval at the nest. The first frame after
     // a normal restart anchors the display clock without advancing a tick.
@@ -184,8 +209,14 @@ async function capture() {
       }
       console.log('Rendered through tick', tick, shot.title)
     }
-    assert.equal(tick, end)
-    assert.equal(seen, 127)
+    if (solo < 0) {
+      assert.equal(tick, end)
+      assert.equal(seen, 127)
+    } else {
+      const last = await page.evaluate(() => window.flightStatus())
+      assert.ok(last.goal >= solo + 1)
+      assert.ok(tick >= summary.splits[solo])
+    }
     assert.deepEqual(errors, [])
   } finally {
     encoder.stdin.end()
@@ -223,9 +254,9 @@ const cut = shots.map(({ goal, start, frames }, i) => {
 })
 const streams = (ch: string) => shots.map((_, i) => '[' + ch + i + ']').join('')
 const filters = [
-  '[1:a]asplit=' + shots.length + streams('s'),
+  shots.length === 1 ? '[1:a]anull[s0]' : '[1:a]asplit=' + shots.length + streams('s'),
   ...cut,
-  streams('a') + 'concat=n=' + shots.length + ':v=0:a=1[out]',
+  shots.length === 1 ? '[a0]anull[out]' : streams('a') + 'concat=n=' + shots.length + ':v=0:a=1[out]',
 ].join(';')
 execFileSync('ffmpeg', [
   '-v',

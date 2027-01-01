@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { shore, ground, Weather, lightX, river, valley } from '../sim/coast'
+import { shore, ground, Weather, lightX, lightS, river, valley } from '../sim/coast'
 import { V, random, clamp, ease } from '../sim/common'
 
 // Repeating value noise with mip maps. All sky, sand and water detail is built locally.
@@ -63,10 +63,16 @@ const waterMat = `
 varying float bank;
 uniform sampler2D chop;
 uniform vec2 center;
+float windrow(vec2 p,vec2 along){
+ // Sample along the local wind, keeping the noise anchored in world space.
+ vec2 uv=p*vec2(.93,2.5);
+ vec2 dx=along*vec2(.55,1.5);
+ return .5*n(uv)+.25*(n(uv-dx)+n(uv+dx));
+}
 void main(){
  vec2 p=vWorld.xz;
- float inland=smoothstep(10240.,10525.,-p.y)*(1.-smoothstep(12235.,12560.,-p.y));
- float shoal=distance(p,vec2(-635.,-14100.))-50.;
+ float inland=smoothstep(4600.,4730.,-p.y)*(1.-smoothstep(5140.,5290.,-p.y));
+ float shoal=distance(p,vec2(${lightX}.,-${lightS}.))-50.;
  float depth=min(bank,shoal);
  float farD=distance(cameraPosition,vWorld);
  float fog=1.-exp(-farD*farD*.0000028);
@@ -85,6 +91,17 @@ void main(){
  float middle=(n(uv*vec2(.083,.23))-.5)*.16;
  float detail=1.-smoothstep(84.,395.,farD);
  float slope=n(uv*vec2(.72,2.71))+n((uv+time*.25)*vec2(1.55,5.2))-.99;
+ // Dark, rough patches and pale windrows on open water. Two overlapping
+ // two-second drifts keep the foam aligned to the local surface wind
+ // without stretching the texture over a long run.
+ float roughness=smoothstep(1.4,4.8,length(local))*detail*(1.-inland);
+ vec2 along=local/max(.01,length(local));
+ float age=fract(time*.5);
+ vec2 a=p-local*(age*2.-1.);
+ vec2 b=p-local*(fract(age+.5)*2.-1.);
+ float rows=mix(windrow(b,along),windrow(a,along),1.-abs(2.*age-1.));
+ slope*=1.+.55*roughness;
+ col*=1.-.13*roughness;
  vec3 norm=normalize(vec3(.124*slope+.075*wave+middle,1.,(rip-.5)*.24+.11*wave+middle));
  norm=mix(vec3(0.,1.,0.),norm,.17+.83*detail);
  float spec=max(dot(norm,normalize(view+sunlight())),0.);
@@ -98,6 +115,7 @@ void main(){
  float rollers=pow(.5+.5*cos(line*.65),5.)*(1.-smoothstep(3.,39.,depth));
  float foam=smoothstep(.74,1.13,froth+rollers*.81+.68*(1.-smoothstep(.1,4.8,depth)));
  foam+=.7*smoothstep(.73,.88,froth+wave*.10+streak*.033);
+ foam+=.65*roughness*smoothstep(.68,.89,rows+.07*wave);
  col=mix(col,vec3(.094,.45,.458)+.23*reef+.045*slope,inland*.73);
  col=mix(col,vec3(.93,1.,.998),clamp(foam*(1.-.84*inland),0.,1.));
  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -127,7 +145,7 @@ function land(s0: number) {
     for (let i = -11; i < 61; i += 0.8) cols.push(i)
     cols.sort((a, b) => a - b)
   }
-  const gorge = s0 >= 10000 && s0 < 12800
+  const gorge = s0 >= 4600 && s0 < 5300
   if (gorge) {
     for (let i = -127; i < 36; i += 3) if (!cols.includes(i)) cols.push(i)
     cols.sort((a, b) => a - b)
@@ -157,7 +175,7 @@ function land(s0: number) {
             .lerp(tmp.set(0xe7c990), 1 - ease(0.1, 3, y))
         if (y > 23) c.set(0x788955).lerp(tmp.set(0x2e5740), 0.37 + 0.3 * rand)
       }
-      if (y > 4 && s > 7100 && s < 10238 && d < 28) {
+      if (y > 4 && s > 3980 && s < 4600 && d < 28) {
         c.set(0x945e48).lerp(
           tmp.set(0xf1bb80),
           clamp(0.41 + rand * 0.36 + 0.28 * Math.sin(y * 0.47 + s * 0.018)),
@@ -205,6 +223,7 @@ function ocean(s0: number, mat: T.ShaderMaterial) {
       x + 8,
       x + 600,
     ]
+    edge.sort((a, b) => a - b)
     for (let k = 0; k < edge.length; k++) {
       const xx = edge[k],
         i = pos.length / 3
@@ -298,7 +317,7 @@ export class Sea {
   }
   draw(camera: T.Camera, t: number, weather: Weather) {
     this.uniforms.time.value = t
-    this.uniforms.dusk.value = ease(12200, 16200, -camera.position.z)
+    this.uniforms.dusk.value = ease(5200, 7180, -camera.position.z)
     if (t < this.lastWind || t - this.lastWind > 0.09) {
       this.lastWind = t
       const { center, chop } = this.uniforms

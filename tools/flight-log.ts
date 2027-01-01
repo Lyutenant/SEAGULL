@@ -30,9 +30,9 @@ function trace(mode: string, step: number) {
   const events: [number, string, number?][] = [[0, 'Push off']]
   const samples: (number | null)[][] = []
   const segments = [
-    { name: 'Hotels', lo: 4300, hi: 5500 },
-    { name: 'Ridge', lo: 7460, hi: 10200 },
-    { name: 'Crossing', lo: 12600, hi: 14000 },
+    { name: 'Hotels', lo: 3100, hi: 3500 },
+    { name: 'Ridge', lo: 4090, hi: 4510 },
+    { name: 'Arena', lo: 6250, hi: 6910 },
   ].map((x) => ({ ...x, from: 0, until: 0, rise: 0, energy: 0 }))
   const g = new Game(m.seed, (name) => {
     if (name === 'goal' || name === 'win') events.push([g.tick, course[g.index - 1].name, g.index])
@@ -189,7 +189,7 @@ const runs = [
   trace('bank', 1),
   trace('turn', 1),
 ]
-const coast = Array.from({ length: 1851 }, (_, i) => {
+const coast = Array.from({ length: 982 }, (_, i) => {
   const s = i < 300 ? i * 2 : 600 + (i - 300) * 11
   return [s, tenth(shore(s)), valley(s) > 0.48 ? tenth(shore(s) + river(s)) : null]
 })

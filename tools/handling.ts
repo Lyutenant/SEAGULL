@@ -2,6 +2,7 @@
 // manually, using the same public keyboard and 120 Hz clock as a normal run.
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
+import { course } from '../src/sim/course'
 import { defaults } from '../src/sim/input'
 import { lesson, stopAt } from './lesson'
 
@@ -33,8 +34,14 @@ export async function handling(page: Page, shot: (name: string) => Promise<unkno
   assert.match(guide, /A\s*Steer tail · yaw left/i)
   assert.match(guide, /D\s*Steer tail · yaw right/i)
   assert.match(guide, /Space\s*Stroke both wings/i)
+  assert.match(await page.locator('#briefing').innerText(), /A \+ K.*quarter second/)
+  const extraHelp = page.locator('#more-help summary')
+  await extraHelp.click()
+  assert.ok(await page.locator('#turn-left').isVisible())
   assert.equal(await page.locator('#turn-left').innerText(), 'A + K')
   assert.equal(await page.locator('#turn-right').innerText(), 'D + J')
+  await shot('guide-turns')
+  await extraHelp.click()
   await shot('guide')
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.waitForFunction(() => document.querySelector('canvas')?.width === 1280, undefined, {
@@ -195,7 +202,7 @@ export async function handling(page: Page, shot: (name: string) => Promise<unkno
     [opening.goal, opening.tick, opening.fries, opening.missed, opening.mask],
     [6, 6240, 1, false, 0],
   )
-  assert.match(await page.locator('#leg').innerText(), /Trick 7 \/ 140/i)
+  assert.match(await page.locator('#leg').innerText(), new RegExp('Trick 7 / ' + course.length, 'i'))
   assert.match(await page.locator('#task').innerText(), /Photobomb/)
   console.log('Keyboard launch, left bank, 6 tricks and next mark verified at tick', opening.tick)
   // This was the spiral: full strokes, 250 ms down and 250 ms up, no

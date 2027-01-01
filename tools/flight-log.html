@@ -312,7 +312,7 @@
           <option>Miss and return</option>
           <option>First-flight lesson</option>
           <option>Post-grab crash</option>
-          <option selected>All 140 tasks · recorded keys</option>
+          <option selected>All tricks · recorded keys</option>
           <option>W and S · balance</option>
           <option>J + K · flare</option>
           <option>One beat and glide</option>
@@ -460,7 +460,7 @@
         const { w, h, ctx } = surface($('route')),
           rows = tape.samples
         const tail = Math.max(...rows.map((r) => r[1]))
-        const low = Math.min(-60, ...rows.map((r) => r[2])),
+        const low = Math.min(tail > 6000 ? lightX - 30 : -60, ...rows.map((r) => r[2])),
           high = Math.max(35, ...rows.map((r) => r[2]))
         // A browser can report a zero-size canvas during a window resize.
         // Never give the lighthouse ellipse a negative radius.
@@ -479,7 +479,7 @@
         ctx.closePath()
         ctx.fill()
         const valley = coast.filter((c) => c[2] !== null)
-        if (tail > 10000) {
+        if (tail > 6000) {
           ctx.beginPath()
           ctx.moveTo(xMap(valley[0][0]), h)
           for (const [s, , v] of valley) ctx.lineTo(xMap(s), yMap(v - 115))
@@ -503,7 +503,7 @@
         )
         ctx.fillStyle = colours.ink
         ctx.fillText('Nest', 11, Math.max(15, yMap(0) - 15))
-        if (tail > 10000) {
+        if (tail > 6000) {
           ctx.textAlign = 'center'
           ctx.fillText('Lighthouse', xMap(lightS), 17)
           ctx.textAlign = 'right'
@@ -512,10 +512,10 @@
             ctx.textAlign = 'center'
             for (const [s, name] of [
               [2480, 'Marina'],
-              [4840, 'Hotels'],
-              [6420, 'Bridge'],
-              [8720, 'Ridge'],
-              [11570, 'Valley'],
+              [3290, 'Hotels'],
+              [3820, 'Bridge'],
+              [4310, 'Ridge'],
+              [4930, 'Valley'],
             ]) {
               const row = rows.find((r) => r[1] >= s)
               const x = xMap(row[1]),
@@ -533,7 +533,7 @@
           ctx.textAlign = 'right'
           ctx.fillText(caption, w - 13, 17)
         }
-        if (tail <= 10000 && tail >= 414) {
+        if (tail <= 6000 && tail >= 414) {
           const cx = xMap(414),
             cy = yMap(1)
           ctx.fillStyle = colours.hot
@@ -837,7 +837,7 @@
             stamp(t) + ' · ' + (task ? task + ' / ' + sections.length + '   ' : '') + name,
             t,
           )
-          if (tape.end > 150000 && task) {
+          if (tape.end > 60000 && task) {
             const current = sections[task - 1]
             if (chapter !== current) {
               chapter = current

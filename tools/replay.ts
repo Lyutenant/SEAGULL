@@ -2,11 +2,12 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import R from '@dimforge/rapier3d-compat'
-import { Game, beak, sweep } from '../src/sim/game'
+import { Game, beak, snackDistance } from '../src/sim/game'
 import { chapters, course, foodGates, snack, beachCount } from '../src/sim/course'
 import { DT, V } from '../src/sim/common'
 import { Key, Keys, defaults } from '../src/sim/input'
 import { playLesson, exercises, stopAt } from './lesson'
+import { Approaches, approachReport, longestStrokeSequence } from './pacing'
 import { Pilot } from './pilot'
 import { Detour, loops } from './detour'
 export type Change = [tick: number, mask: number]
@@ -43,8 +44,8 @@ export function run(mode = 'full', inputs?: Change[], verbose = false, seed = 73
   if (retry) {
     pilot.offsetX = 0.19
     pilot.offsetY = -0.55
-    pilot.finalX = 0.2
-    pilot.finalY = -0.5
+    pilot.finalX = 0.25
+    pilot.finalY = -0.05
   }
   const events: string[] = [],
     changes: Change[] = [],
@@ -53,9 +54,13 @@ export function run(mode = 'full', inputs?: Change[], verbose = false, seed = 73
   const exercise = exercises[mode as keyof typeof exercises]
   const guided = !inputs && !detour && !exercise && mode !== 'lesson' && mode !== 'sparse'
   const limit = stopAt[mode] ?? 190000
+  const approaches = new Approaches()
   const closest = [Infinity, Infinity]
   const passes: { food: number; forward: boolean; closest: number; at: number; friesAtEntry: number }[] = []
-  let lastPassTick = -1000
+  let lastPassTick = -1000,
+    peak = 0,
+    descent = 0,
+    pullout = 0
   const oldTip = new V(),
     tip = new V(),
     oldFry = new V(),
@@ -68,7 +73,7 @@ export function run(mode = 'full', inputs?: Change[], verbose = false, seed = 73
       brushes.push(game.tick)
       return
     }
-    if (name === 'stroke' || name === 'recover') return
+    if (name === 'stroke' || name === 'recover' || name === 'whistle' || name === 'sneeze') return
     if (name === 'grab') grabTick = game.tick
     events.push(name)
     if (name === 'miss') {
@@ -116,7 +121,7 @@ export function run(mode = 'full', inputs?: Change[], verbose = false, seed = 73
     if (guided && i % 4 === 0 && !pilot.circuit && mask & Key.Space) {
       // Enter both thefts in a glide to leave room for the wing over the hand.
       const along = -game.bird.p.z
-      if ((along >= (pilot.next ? 387 : 393) && along < 419) || (along >= 16623 && along < 16654))
+      if ((along >= (pilot.next ? 387 : 393) && along < 419) || (along >= 7223 && along < 7254))
         mask &= ~Key.Space
     }
     if (mask !== last) {
@@ -124,10 +129,19 @@ export function run(mode = 'full', inputs?: Change[], verbose = false, seed = 73
       dispatch(game.keys, mask)
       last = mask
     }
+    const diving = game.goal.kind === 'dive'
+    const prior = game.index
     game.step()
+    approaches.observe(game, prior)
+    peak = Math.max(peak, game.bird.p.y)
+    if (diving) {
+      descent = Math.max(descent, -game.bird.v.y)
+      if (game.goal.kind !== 'dive') pullout = game.bird.p.y
+    }
     for (let id = 0; id < foodGates.length; id++) {
       if (Math.abs(game.bird.p.z + foodGates[id].s) >= 6) continue
-      const dist = sweep(
+      const dist = snackDistance(
+        id,
         beak(game.prev, oldTip),
         beak(game.bird, tip),
         snack(id, game.time - DT, oldFry),
@@ -170,8 +184,12 @@ export function run(mode = 'full', inputs?: Change[], verbose = false, seed = 73
     events,
     splits,
     brushes,
+    approaches: approaches.gaps,
     closest,
     passes,
+    peak,
+    descent,
+    pullout,
     position: game.bird.p.toArray(),
     effort: game.bird.work,
   }
@@ -193,6 +211,16 @@ export function pacing(splits: number[]) {
 }
 function report({ summary, changes }: ReturnType<typeof run>) {
   const { times, median, longest, under15 } = pacing(summary.splits)
+  approachReport(summary.approaches)
+  const taps = longestStrokeSequence(changes)
+  console.log(
+    'Longest sequence with Space alone',
+    taps.strokes,
+    'strokes over',
+    taps.seconds.toFixed(2),
+    's from tick',
+    taps.from,
+  )
   const presses = defaults.map(
     (_, i) => changes.filter(([, mask], j) => mask & ~(changes[j - 1]?.[1] ?? 0) & (1 << i)).length,
   )
@@ -221,6 +249,36 @@ function report({ summary, changes }: ReturnType<typeof run>) {
     Object.fromEntries(defaults.map((code, i) => [code.replace(/^Key/, ''), presses[i]])),
   )
 }
+// For each trick, replay the approach with its original keys. Then try two
+// simple habits instead of the rest of the tape. This is a design check for
+// repetitive challenges, not a prediction of player success.
+function compareInputs({ summary, changes }: ReturnType<typeof run>) {
+  assert.equal(summary.phase, 'won')
+  const game = new Game(summary.seed)
+  function attempt(i: number, flap: boolean) {
+    game.reset(summary.seed)
+    const start = summary.splits[i - 1] ?? 0
+    let next = 0
+    for (let t = 0; t < start; t++) {
+      if (changes[next]?.[0] === t) dispatch(game.keys, changes[next++][1])
+      game.step()
+    }
+    assert.equal(game.index, i)
+    assert.equal(game.tick, start)
+    const limit = summary.splits[i] + 15 / DT
+    while (game.tick < limit && game.index === i && !game.missed) {
+      if (game.phase !== 'nest' && game.phase !== 'flying') break
+      const stroke = game.tick < 18 || (flap && (game.tick - start) % 60 < 20)
+      dispatch(game.keys, stroke ? Key.Space : 0)
+      game.step()
+    }
+    return game.index > i
+  }
+  const rows = course.map((g, i) => ({ trick: g.name, glide: attempt(i, false), flap: attempt(i, true) }))
+  game.bird.free()
+  console.table(rows)
+  console.log(rows.filter(({ glide, flap }) => !glide && !flap).length, 'tricks resisted both simple inputs.')
+}
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await R.init()
   const mode = process.argv[2] || 'full'
@@ -242,7 +300,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     ].includes(mode)
   )
     throw Error('Unknown replay mode')
-  const seed = Number(process.argv[3] ?? 73) >>> 0
+  const seed = Number(process.argv.slice(3).find((s) => s !== '--habits') ?? 73) >>> 0
   const path = '.local/' + mode + (seed === 73 ? '' : '-' + seed) + '.json'
   const first = run(mode, undefined, true, seed)
   mkdirSync('.local', { recursive: true })
@@ -270,4 +328,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (mode === 'brush') assert.ok(r.brushes.length > 0 && r.brushes[0] + 120 < r.time * 120)
   if (mode === 'strike') assert.ok(!r.fries && r.cause.includes('Lunch owner'))
   if (r.phase === 'won') report(first)
+  if (process.argv.includes('--habits')) compareInputs(first)
 }

@@ -6,7 +6,53 @@ import { Key } from '../src/sim/input'
 import { playLesson, stopAt } from './lesson'
 export type Node = [s: number, x: number, y: number]
 export class Pilot {
-  route: Node[] = course.map((g) => [g.s, g.x, g.y])
+  route: Node[] = [
+    ...course.slice(0, 7).map((g): Node => [g.s, g.x, g.y]),
+    [810, -49, 8],
+    [900, -65, 6],
+    [1050, -67, 6],
+    [1120, -68, 9],
+    [1240, -71, 15],
+    [1380, -53, 26],
+    [1440, -51, 26],
+    [1650, -54, 12],
+    [1800, -55, 15],
+    [2010, -51, 10],
+    [2182, -16, 9],
+    [2310, 0, 12],
+    [2390, 13, 12],
+    [2480, 24, 11],
+    [2580, 0, 10],
+    [2710, -60, 13],
+    [2760, -76, 15],
+    [2950, -76, 15],
+    [3090, -118, 18],
+    [3230, -133, 27],
+    [3460, -152, 41],
+    [3620, -132, 36],
+    [3820, -116, 30],
+    [4040, -152, 42],
+    [4180, -156, 45],
+    [4360, -150, 47],
+    [4490, -150, 46],
+    [4700, -84, 48],
+    [4870, -65, 49],
+    [5010, -66, 50],
+    [5190, -80, 50],
+    [5400, -100, 50],
+    [5700, -140, 50],
+    [5900, -154, 29],
+    [6100, -166, 17],
+    [6300, -166, 14],
+    [6470, -166, 15],
+    [6800, -166, 14],
+    [6910, -166, 16],
+    [7010, -135, 20],
+    [7090, -101, 15],
+    [7185, -84, 8],
+    [7250, -84, 5.1],
+    [7355, -84, 15],
+  ]
   constructor(
     public circuit = false,
     seed = 73,
@@ -14,9 +60,9 @@ export class Pilot {
     // Planned beak lead (metres) for the two different moving hands.
     // These affect key decisions only. The game doesn't import this pilot.
     const leads: Record<number, [number, number, number, number]> = {
-      1: [-0.1, -0.64, 0.06, -0.6],
-      98: [-0.12, -0.36, 0.32, -0.54],
-      851: [-0.1, -0.75, 0.14, -0.41],
+      1: [-0.1, -0.64, 0, -1],
+      98: [-0.12, -0.36, 0.25, -0.5],
+      851: [-0.1, -0.75, 0.24, -0.57],
     }
     if (leads[seed]) [this.offsetX, this.offsetY, this.finalX, this.finalY] = leads[seed]
     this.route.unshift([0, 0, 30])
@@ -37,8 +83,8 @@ export class Pilot {
   private slowHands = false
   offsetX = 0.02
   offsetY = -0.5
-  finalX = -0.12
-  finalY = -0.8
+  finalX = 0
+  finalY = -0.45
   // Look through the next bend on a smooth line. Abrupt reversals of
   // bank in the turbulent span bleed too much energy to climb.
   private line(s: number, k: 1 | 2) {
@@ -86,7 +132,10 @@ export class Pilot {
         climb: clamp((11 - y) * 0.4, -1.15, 1.15),
       }
     }
-    if (s > 475 && s < 16410) {
+    if (game.goal.kind === 'rocket' || game.goal.kind === 'dive') {
+      return { heading: Math.atan2(-164 - x, Math.max(90, 6100 - s)), climb: 0, height: 0 }
+    }
+    if (s > 475 && s < 7090) {
       const height = this.line(s + 11, 2) - y
       return {
         heading: Math.atan2(this.line(s + 25, 1) - x, 25),
@@ -105,7 +154,7 @@ export class Pilot {
       dx = 0.095
       dy = -0.061
     }
-    if (s1 === 414 || s1 === 16650) {
+    if (s1 === 414 || s1 === 7250) {
       const id = s1 === 414 ? 0 : 1
       const fruit = snack(id, game.time + Math.max(0, (s1 - s - 0.41) / -f.v.z))
       x1 = fruit.x + (id ? this.finalX : this.offsetX)
@@ -128,21 +177,51 @@ export class Pilot {
     const hand = game.goal.food === 1
     if ((tick - stopAt.lesson) % (hand ? 15 : 20)) return game.keys.mask
     if (tick === stopAt.lesson) {
-      this.finalX = 0.45
-      this.finalY = -0.55
-      // Aim inland on the ridge to lead the drifting duck drop. Only the
-      // pilot's intended line changes, never the basket or flight state.
-      const basket = this.route.find(([s]) => s === 9110)!
-      basket[1] += 8
+      this.finalX = -0.2
+      this.finalY = 0
     }
     this.slowHands = true
     let mask = this.fly(game)
-    if (hand && -game.bird.p.z > game.goal.s - 14) mask &= ~Key.Space
+    if (hand && -game.bird.p.z > game.goal.s - 28) mask &= ~Key.Space
     if (Math.abs(this.bankError) < (index >= course.length - 3 ? 3.5 : 7)) mask &= ~(Key.J | Key.K)
     // Let a raised wing open before asking for more bank. Don't cup a
     // wing into a full power stroke.
     if (game.keys.mask & (Key.J | Key.K) || mask & Key.Space) mask &= ~(Key.J | Key.K)
     if (Math.abs(this.balanceError) < (index >= course.length - 3 ? 1.15 : 2.4)) mask &= ~(Key.W | Key.S)
+    return this.stunts(game, mask)
+  }
+  private stunts(game: Game, mask: number) {
+    const { goal: g, bird: f, tricks: r } = game
+    const s = -f.p.z
+    if (g.kind === 'sneeze' && s > g.start! + 3 && !r.stage) {
+      mask = (mask & ~Key.Space) | Key.J | Key.K
+    }
+    if (g.kind === 'ski' && r.progress >= 20 && f.wings[0].stroke < 0.8) mask |= Key.Space
+    if (g.kind === 'order' && r.inZone) {
+      mask = (mask & ~(Key.W | Key.S)) | (r.progress < 1 ? Key.S : Key.W)
+    }
+    if (g.kind === 'speed' && s > g.start! - 10 && f.speed < 13.45) {
+      mask = (mask & ~Key.W) | Key.S
+      if (f.balance < -4.5) mask &= ~Key.S
+    }
+    if (g.kind === 'rocket' || g.kind === 'dive') {
+      mask &= Key.J | Key.K | Key.A | Key.D
+      if (g.kind === 'rocket' || (r.plunged && f.p.y < 165)) mask |= Key.W
+      else mask |= Key.S
+      if (g.kind === 'dive' && !r.stage && f.p.y < 715 && f.v.y < -35) mask |= Key.Space
+      if (g.kind === 'rocket' && r.hot) mask &= ~Key.W
+    }
+    if (g.kind === 'parade' && s >= g.start! && game.time - r.waveAt > 2.95) {
+      const direction = r.progress % 2 ? Key.J : Key.K
+      mask = (mask & ~(Key.J | Key.K | Key.Space)) | direction
+    }
+    if ((g.kind === 'charge' || g.kind === 'crown' || g.kind === 'race') && s >= g.start! - 10) {
+      mask &= ~(Key.Space | Key.J | Key.K)
+      if (game.tick % 60 < 20 && !f.burst) mask |= Key.Space
+      else if (Math.abs(this.bankError) > 5) mask |= this.bankError > 0 ? Key.J : Key.K
+    }
+    if (g.kind === 'quiet' && s > g.start! - 8 && s < g.s) mask &= ~Key.Space
+    if (g.kind === 'photo' && s > g.start! - 9) mask &= ~Key.Space
     return mask
   }
   fly(game: Game) {
@@ -189,6 +268,6 @@ export class Pilot {
       (game.goal.kind === 'photo' && Math.abs(f.p.z + game.goal.s) < 10)
     )
       mask &= ~Key.Space
-    return game.tick === 0 ? Key.Space : mask
+    return game.tick === 0 ? Key.Space : this.stunts(game, mask)
   }
 }

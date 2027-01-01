@@ -17,7 +17,7 @@ const paths = refs.flatMap((ref) => {
 })
 for (const f of paths) assert.ok(files.includes(f), f)
 const sound = files.filter((f) => f.endsWith('.mp3'))
-assert.equal(sound.length, 18)
+assert.equal(sound.length, 24)
 const size = { initialPayload: 0, initialDecoded: 0, sound: 0, total: 0 }
 for (const f of files) {
   assert.match(

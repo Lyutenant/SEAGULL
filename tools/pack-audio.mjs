@@ -1,6 +1,12 @@
 // Optional master recipe. The public MP3s are ready to use without the private WAVs.
 import { execFileSync } from 'node:child_process'
 const cues = {
+  kettle: [0.57, 2.84, 5],
+  sneeze: [0.17, 1.6, 0],
+  strike: [0, 1.71, 0],
+  oink: [0, 1.52, 0],
+  booster: [0, 5, 7, 0.7],
+  honk: [0.21, 1.2, 6],
   stroke: [0.141, 0.66, 2],
   recover: [0.326, 0.75, 29],
   cry: [0.086, 0.92, 5],

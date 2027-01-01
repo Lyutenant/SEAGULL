@@ -1,7 +1,7 @@
 import { Key } from '../src/sim/input'
 // Fixed reference for the archived seed 73 inputs, shared with the offline
 // demo and browser checks. These values never drive the flight model.
-export const recorded = { end: 169567, distance: 17407.96, changes: 4350 }
+export const recorded = { end: 71015, distance: 8956.28, changes: 1785 }
 // [start tick, held ticks, keys]. A sparse, open-loop first theft on weather 73.
 // The last strokes are half a second apart. No access to bird position or course state.
 export const lesson = [

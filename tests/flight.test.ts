@@ -192,12 +192,12 @@ test('one field produces cross-wing gust gradients, lee sink, ridge and facade l
   for (const seed of [73, 98, 851]) {
     const weather = new Weather(seed)
     const at = (d: number, s: number, t: number) => weather.sample(new V(shore(s) + d, 28, -s), t, new V())
-    const face = at(-6, 4860, 17)
-    assert.ok(face.y > at(-96, 4860, 17).y)
-    assert.ok(at(-8, 8010, 12).y > at(52, 8010, 12).y)
-    assert.notEqual(at(-7, 4860, 17).y, face.y)
-    assert.ok(at(-6, 4860, 17.00001).distanceTo(face) < 0.001)
-    assert.deepEqual(new Weather(seed).sample(new V(shore(4860) - 6, 28, -4860), 17, new V()), face)
+    const face = at(-6, 3260, 17)
+    assert.ok(face.y > at(-96, 3260, 17).y)
+    assert.ok(at(-8, 4250, 12).y > at(52, 4250, 12).y)
+    assert.notEqual(at(-7, 3260, 17).y, face.y)
+    assert.ok(at(-6, 3260, 17.00001).distanceTo(face) < 0.001)
+    assert.deepEqual(new Weather(seed).sample(new V(shore(3260) - 6, 28, -3260), 17, new V()), face)
     const lift = trial('soar', seed),
       flat = trial('flat', seed)
     assert.ok(lift.height > flat.height && lift.work < flat.work && lift.fatigue < flat.fatigue)

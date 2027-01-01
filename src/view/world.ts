@@ -2,7 +2,7 @@ import * as T from 'three'
 import { V, random, clamp } from '../sim/common'
 import { ground, shore, Weather, nestY, lightX, lightS } from '../sim/coast'
 import { objects, location, Prop } from '../sim/props'
-import { snack } from '../sim/course'
+import { snack, jumbo } from '../sim/course'
 import { breeze, foam } from './life'
 import { Shapes, colors } from './shape'
 import { tricks } from './tricks'
@@ -318,7 +318,7 @@ function staticProp(b: Shapes, o: Prop, detail: boolean) {
     case 'deck':
       b.add('cube', 0x905343, x, y, z, w, h, l)
       b.add('cube', 0xba8355, x, top - 0.08, z, w + 0.14, 0.21, l + 0.09)
-      if (detail && o.s > 16000) {
+      if (detail && o.s > 7000) {
         const r = random(753)
         for (let i = 0; i < l / 0.56; i++)
           b.add(
@@ -500,8 +500,29 @@ function person(b: Shapes, x: number, y: number, z: number, n: number, t: number
     }
   }
 }
-function carton(b: Shapes, point: V, empty: boolean) {
+function carton(b: Shapes, point: V, empty: boolean, large: boolean) {
   const { x, y, z } = point
+  if (large) {
+    b.add('cube', red, x - 0.66, y - 0.31, z, 1.66, 0.4, 0.3)
+    b.add('cube', white, x - 0.66, y - 0.135, z, 1.68, 0.065, 0.31)
+    for (const { x: offset, height } of jumbo) {
+      b.add('cube', white, x + offset, y - 0.35, z + 0.155, 0.08, 0.27, 0.01)
+      if (!empty) {
+        b.add('cube', lemon, x + offset, y + (height - 0.11) / 2, z, 0.18, height + 0.25, 0.17)
+        b.add(
+          'cube',
+          0xffe978,
+          x + offset - 0.05,
+          y + (height - 0.1) / 2,
+          z + 0.086,
+          0.04,
+          height + 0.2,
+          0.01,
+        )
+      }
+    }
+    return
+  }
   b.add('cube', red, x, y - 0.324, z, 0.298, 0.278, 0.175)
   b.add('cube', white, x, y - 0.234, z, 0.31, 0.046, 0.181)
   for (const side of [-1, 1]) b.add('cube', white, x + 0.079 * side, y - 0.337, z, 0.032, 0.23, 0.181)
@@ -642,7 +663,7 @@ function moving(b: Shapes, o: Prop, t: number, weather: Weather, near: boolean) 
     }
   } else if (k === 'flag' || k === 'tower') {
     weather.sample(pos.set(x, top, z), t, wind)
-    if (k === 'flag' && o.s > 10000 && o.s < 12600) {
+    if (k === 'flag' && o.s > 4600 && o.s < 5300) {
       // Paired socks on either side of the river make lift and sink readable.
       let xx = x,
         yy = top,
@@ -688,7 +709,7 @@ function moving(b: Shapes, o: Prop, t: number, weather: Weather, near: boolean) 
 }
 function garden(b: Shapes, id: number, near: boolean) {
   const r = random(id * 891 + 1194)
-  if (id < 0 || (id >= 71 && id < 127)) return
+  if (id < 0 || (id >= 40 && id < 53)) return
   for (let j = 0; j < 20; j++) {
     const s = id * 100 + 5 * j,
       d = 61.5,
@@ -874,12 +895,12 @@ export class Scenery {
         h * 1.7,
       )
     }
-    if (id === 64)
+    if (id === 38)
       for (let j = -37; j < 37; j++)
         for (const side of [-1, 1]) {
           const y = (i: number) =>
             75 + 44 * Math.pow(Math.min(1, Math.abs(132 - Math.abs(Math.abs(i * 9) - 132)) / 132), 2)
-          b.beam(red, -116 + j * 9, y(j), -6420 + side * 10, -107 + j * 9, y(j + 1), -6420 + side * 10, 1.38)
+          b.beam(red, -116 + j * 9, y(j), -3820 + side * 10, -107 + j * 9, y(j + 1), -3820 + side * 10, 1.38)
         }
     b.flush()
     this.chunks.set(id, { shapes: b, near, actors })
@@ -908,15 +929,15 @@ export class Scenery {
       const point = snack(j, t)
       if (point.distanceToSquared(at) < 400 ** 2) {
         person(b, point.x + 1.04, j ? 3.1 : 1.22, point.z, 0.68, t, point)
-        carton(b, point, fries > j)
+        carton(b, point, fries > j, j === 0)
       }
     }
     breeze(b, at, t, weather)
     tricks(b, at, t, game)
-    if (Math.abs(-at.z - 6420) < 560)
+    if (Math.abs(-at.z - 3820) < 560)
       for (let j = -5; j <= 5; j++) {
         const x = -116 + j * 21,
-          z = -6408
+          z = -3808
         weather.sample(pos.set(x, 59, z), t, wind)
         for (let i = 0; i < 5; i++) {
           const h = 0.44 * Math.sin(i + t * 6)

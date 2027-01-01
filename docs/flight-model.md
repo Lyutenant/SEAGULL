@@ -12,10 +12,28 @@ The gull flies at 120 physics steps per second. Run `npm run lab` from the repos
 - At the bottom of the stroke, a rigid, steeply lowered wing used to amplify small differences in airflow on each side. Now those feathers give way to local flow over 25 ms, with a small drag penalty while held. Only joint motion can do stroke work. No corrective roll, pitch, speed or altitude target is applied. The held-wing warning waits for both wings to stay at the stop for another 0.2 s.
 - W and S move the feet and tail along an arc. A moving rear mass of 10.5% shifts the combined centre of mass by up to 6.6 mm fore or aft. The tail also changes its reach, angle, area and lever arm. The visual rig and swept probes use the same feather positions. A and D swing the tail through up to 12° and cant it up to 32°. The fan presents a lateral surface to the airflow behind the centre of mass. Its force turns the beak. Steering takes 0.28 s to reach full travel and 0.35 s to return. The rigid body's principal inertias are held constant. The small side view exaggerates the tail angle for legibility.
 - The mechanical energy readout uses height above sea level, ground velocity and angular velocity. It observes the simulation. Stroke power is the signed work rate of the moving wings against the air. Wind can do work, especially in a ridge updraft. The loss readout includes drag and damping, offset by work from the tail and mass movement. Lifting the beak or cupping the wings in still air trades energy already in the flight. All of the unpowered test traces lose mechanical energy at every measured tick. A finite physics step leaves a small integration residual.
-- [Weather and terrain](../src/sim/coast.ts) use repeatable spatial functions for wall lift, lee sink, drift, gusts and turbulence. The artwork samples that field separately. [Course](../src/sim/course.ts) defines the gates and moving food. [Props](../src/sim/props.ts) supplies deterministic shared positions and collision proxies, independently of visible chunks.
-- [Contacts](../src/sim/game.ts) use swept probes against moving scenery, discrete terrain heights at 120 Hz and a relative swept beak test within 0.215 m of the fry. Scenery and the owner take priority. The bird must also clear the hand by 1.25 m. The outermost feather can brush scenery. The aftermath uses a local Rapier impact plane.
-- [Tricks](../src/sim/tricks.ts) tracks the bank, approach distance, wing posture, boat clock, passage through both tunnel openings, cargo and drops. [Soft contacts](../src/sim/collect.ts) compare 20 moving probes to moving balloon and parcel shapes and the ribbon segments used by the renderer. Drop height follows gravity. Horizontal velocity relaxes toward the wind sampled at release. The [guidance display](../src/view/navigation.ts) projects the present ground track without steering the bird.
+- [Weather and terrain](../src/sim/coast.ts) use repeatable spatial functions for wall lift, lee sink, drift, gusts and turbulence. The artwork samples that field separately. [Course](../src/sim/course.ts) defines the landmarks, manoeuvre areas and moving food. [Props](../src/sim/props.ts) supplies deterministic shared positions and collision proxies, independently of visible chunks.
+- [Contacts](../src/sim/game.ts) use swept probes against moving scenery, discrete terrain heights at 120 Hz and a relative swept beak test within 0.215 m of the fry. The beach carton has a fan of exposed sticks sampled along their lengths. The last hand has one short fry. The guidance dot checks the same offsets. Scenery and the owner take priority. The bird must also clear the hand by 1.25 m. The outermost feather can brush scenery. The aftermath uses a local Rapier impact plane.
+- [Tricks](../src/sim/tricks.ts) measures bank, wing posture, time in formation, crosswind correction, climb and dive, wing effort, beat timing and the goose race. [Soft contacts](../src/sim/collect.ts) compare 20 moving probes to moving balloons, the bouncing beach ball and the ribbon segments used by the renderer. [Shared stunt geometry](../src/sim/stunts.ts) puts the pier crest, toast edges, bowling pins, owl sightline and rocket stages in the same place for scoring and rendering. Drop height follows gravity. Horizontal velocity relaxes toward the wind sampled at release. The [guidance display](../src/view/navigation.ts) projects the present ground track without steering the bird.
 - Simplifications include analytic flow, an initial push-off speed, bounded dynamic pressure at extreme speeds, stylized surface waves and approximate collision volumes. Small decoration, fine rigging and distant background terrain are visual. The head stabilizes independently and tail motion is exaggerated for readability.
+
+## Jetpack and Golden Gull
+
+The two temporary powers use an arcade approximation. A local flow travels with the gull, and the change in that velocity produces an external force at the centre of mass. Rapier integrates the result. The body and the panels see the same extra flow, so they can keep flying while the pack moves quickly. The energy display includes thrust in the wind term.
+
+The pack restricts tail balance to ±1.5°. W and S demand upward or downward flow up to 36 or 46 m/s. The pack can change that flow by 10 m/s per second. Climbing power tapers off above 1,100 m. The first two stages cut out at 350 m and 700 m. Releasing W for at least 0.32 s vents a tank and shakes it loose. Holding W through either cutout leaves the pack idle.
+
+A downstroke deeper than 66% below 740 m at more than 35 m/s downward blows off the lid. Sustain that dive below 350 m and reverse thrust to start climbing below 100 m. The recorded pilot reached 1,058.55 m, descended at up to 48.28 m/s and began climbing again at 53.44 m. Continuing to hold S hit the water.
+
+In the arena, six strokes deeper than 75% with full recovery and 0.36–1.35 s between beats earn the crown. The race starts at the purple flags. The drive integrates downstroke travel, with a boost at 2.65 full strokes of accumulated travel. Holding the wings down drains charge. Gliding preserves up to four seconds of boost at up to 9 m/s of extra flow along the track. Flapping during the boost shortens it. All five geese use the same clock, with an initial burst and a sprint after 21 s. They are visual rivals with no contact damage.
+
+## How the feathers show airflow
+
+The [gull rig](../src/view/gull.ts) reads the air moving past the torso in body coordinates. The head feathers use that same flow rotated into the stabilised head's frame. On the perch they feel the breeze with the bird at rest. A steady headwind at a given airspeed produces the same feather motion as flying at that airspeed in still air.
+
+Each wing panel records normal force divided by its reference area, absolute angle of attack, separation and the change in local wind from a 0.18 s moving average. Measuring wind changes in world coordinates keeps a bank in steady air from triggering a gust. These signals are smoothed over 40–55 ms at 120 Hz, then interpolated with the pose. A gliding outer panel typically carries about 30 Pa. More pressure bends the black tips up. The shorter feathers start lifting about 2° before the stall threshold. Local separation drives faster flutter.
+
+The feather flex is exaggerated for the chase camera. The rig leaves the flight forces, joint paths, tail trim, contact probes and scoring unchanged. [Loose feathers](../src/view/life.ts) follow the same weather field in short steps with an assumed settling speed of 0.32 m/s. The [feather tests](../tests/feathers.test.ts) check the mesh response to steady wind, a one-sided gust and a restart at different render rates.
 
 ## Measured in the isolated flight lab
 
@@ -45,7 +63,7 @@ On the 24 s seed 73 hotel pass, the same pilot takes a stroke only when mechanic
 
 | Hotel pass | Height change | Paired strokes | Wing work | End fatigue |
 | --- | ---: | ---: | ---: | ---: |
-| Windward updraft | +3.02 m | 0 | 0 J | 0% |
-| Vertical wind suppressed in the lab | +0.83 m | 26 | 234.06 J | 8.1% |
+| Windward updraft | +1.63 m | 1 | 10.28 J | 0.5% |
+| Vertical wind suppressed in the lab | +1.18 m | 26 | 233.44 J | 8.1% |
 
 The controlled comparison is in [tools/lab.ts](../tools/lab.ts). It is independent of course scoring.

@@ -11,21 +11,7 @@ export const balloons = Array.from({ length: 8 * 5 }, (_, i) => ({
 export const balloonZ = (i: number, t: number) => 0.15 * Math.sin(i * 2 + t)
 export const ribbonX = (u: number, t: number) => 0.48 * u * Math.sin(u * 7 + t * 3)
 export const ribbonZ = (u: number, t: number) => -u * (0.2 + 0.36 * Math.cos(3 * t + u * 5))
-export const ribbonTime = (g: Gate, j: number, t: number) => t + j * (g.kind === 'bell' ? 0.15 : 0.48)
-export const rows = (g: Gate) => (g.kind === 'fish' ? 11 : 4)
-export const rowHeight = (g: Gate, row: number) =>
-  g.kind === 'fish' ? (row - 5) * 0.618 : (row - 1.5) * 1.82
-export function item(g: Gate, i: number, row: number, t: number, out: V) {
-  const phase = t + row * 9 + i * 7
-  if (g.kind === 'fish')
-    return out.set(
-      i * 1.55 + (row % 2 ? 0.34 : -0.34),
-      rowHeight(g, row) + Math.sin(phase) * 0.088,
-      (row % 2 ? 0.55 : -0.55) + Math.sin(phase) * 0.23,
-    )
-  return out.set(i * 1.65, rowHeight(g, row), 0)
-}
-export const sockTilt = (row: number, i: number, t: number) => 0.28 * Math.sin((t + row * 9 + i * 7) * 1.5)
+export const ribbonTime = (j: number, t: number) => t + j * 0.15
 const last = new V(),
   now = new V(),
   was = new V(),
@@ -70,7 +56,7 @@ function touchesPull(g: Gate, probes: readonly Probe[], t: number) {
         const a = seg / 10,
           b = (seg + 1) / 10,
           k = clamp(f) * 10 - seg
-        const s = ribbonTime(g, j, time)
+        const s = ribbonTime(j, time)
         dst.copy(p)
         dst.x += x + ribbonX(a, s) * (1 - k) + ribbonX(b, s) * k
         dst.y += top - l * clamp(f)
@@ -86,6 +72,11 @@ function touchesPull(g: Gate, probes: readonly Probe[], t: number) {
 export function collected(g: Gate, t: number, probes: readonly Probe[]) {
   target(g, t - DT, last)
   target(g, t, now)
+  if (g.kind === 'volley') {
+    was.copy(last)
+    at.copy(now)
+    return touches(probes, 3, 3, 3)
+  }
   if (g.kind === 'pop') {
     for (const [i, p] of balloons.entries()) {
       was.set(p.x, p.y, balloonZ(i, t - DT)).add(last)
@@ -94,21 +85,5 @@ export function collected(g: Gate, t: number, probes: readonly Probe[]) {
     }
     return false
   }
-  if (g.kind === 'duck' || g.kind === 'bell') return touchesPull(g, probes, t)
-  for (let row = 0; row < rows(g); row++)
-    for (let i = -2; i <= 2; i++) {
-      item(g, i, row, t - DT, was).add(last)
-      item(g, i, row, t, at).add(now)
-      if (g.kind === 'fish') {
-        if (touches(probes, 0.643, 0.27, 0.21)) return true
-      } else {
-        if (touches(probes, 0.32, 0.78, 0.258)) return true
-        at.y -= 0.69
-        was.y -= 0.69
-        was.x += 1.17 * (0.21 + 0.61 * sockTilt(row, i, t - DT))
-        at.x += 1.17 * (0.21 + 0.61 * sockTilt(row, i, t))
-        if (touches(probes, 0.56, 0.276, 0.276)) return true
-      }
-    }
-  return false
+  return g.kind === 'bell' && touchesPull(g, probes, t)
 }
